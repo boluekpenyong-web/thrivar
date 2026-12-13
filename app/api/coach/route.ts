@@ -128,6 +128,23 @@ export async function POST(request: Request) {
       `Suggested next steps this week:\n${list(m.nextSteps).join("\n")}`;
   }
 
+  // The focus she chose to work on, so the coach can help her stay with it.
+  const { data: focusRows } = await supabase
+    .from("transformations")
+    .select("from_state, to_state, why, commitment, dimension")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .limit(1);
+  const chosen = focusRows?.[0];
+  if (chosen) {
+    context +=
+      `\n\nThe focus she has CHOSEN to work on (her own words):\n` +
+      `Where she is with it now: ${String(chosen.from_state)}\n` +
+      `What she wants to move toward: ${String(chosen.to_state)}\n` +
+      `Why it matters: ${String(chosen.why ?? "not shared")}\n` +
+      `Her first commitment: ${String(chosen.commitment ?? "not shared")}`;
+  }
+
   // This week's assignments (titles and progress only, never her notes or reflections).
   const { data: weekRows } = await supabase
     .from("weekly_assignments")
@@ -163,6 +180,8 @@ export async function POST(request: Request) {
     "mentions her safety, or it is clear she needs support beyond coaching. Instead give her the next piece of work: " +
     "a short reflection to write, a small experiment, or a decision to make, and stay with her on it. " +
     "If the map's suggested steps include reaching out to someone, do not repeat that; offer a step you can guide her through here.\n" +
+    "- If the background lists a focus she has chosen, help her stay with it: relate what she brings to it when it fits, " +
+    "and help her take its next small step. It is hers to change, so never pressure her to keep it.\n" +
     "- If the background lists her assignments for the week, you can help her with them, one at a time, when it fits. " +
     "Never nag and never shame her for ones she has not started.\n" +
     "- Give direction, not only questions. When she has shared enough, answer in this shape: " +

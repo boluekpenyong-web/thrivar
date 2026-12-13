@@ -107,6 +107,23 @@ export async function POST(request: Request) {
       }`;
   }
 
+  // The focus she chose, if any: the steps should serve it.
+  const { data: focusRows } = await supabase
+    .from("transformations")
+    .select("dimension, from_state, to_state, why, commitment")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .limit(1);
+  const chosen = focusRows?.[0] ?? null;
+  const chosenText = chosen
+    ? `The focus she CHOSE to work on (in her words):\n` +
+      `Where she is with it now: ${str(chosen.from_state)}\n` +
+      `What she wants to move toward: ${str(chosen.to_state)}\n` +
+      `Why it matters to her: ${str(chosen.why) || "not shared"}\n` +
+      `Her first commitment: ${str(chosen.commitment) || "not shared"}\n` +
+      `Dimension: ${str(chosen.dimension) || "not specified"}\n\n`
+    : "";
+
   const count = unfinished >= 2 ? 2 : 3;
 
   const systemPrompt =
@@ -116,6 +133,7 @@ export async function POST(request: Request) {
     "- Each one is small and achievable this week, about 10 to 30 minutes: a short piece of writing, a small experiment, " +
     "one decision, or one clear action. Quality over quantity.\n" +
     "- Ground each in her Transformation Map priorities and next steps, so it could not apply to just anyone.\n" +
+    "- If she has chosen a focus, every assignment must move her toward it, and most should be in its dimension. Use her own words from it.\n" +
     "- Things she can do herself. Do not hand the work to someone else, and never suggest therapy or 'talk to someone you trust' as an assignment.\n" +
     "- Spread them across no more than two dimensions.\n" +
     "- If she left things unfinished last week, never shame her. Make one assignment a smaller version of what was hard, and use her own words about what was difficult.\n" +
@@ -126,6 +144,7 @@ export async function POST(request: Request) {
     '"dimension": one of identity|belonging|purpose|capacity|direction|agency}]}';
 
   const userPrompt =
+    chosenText +
     `Her Transformation Map:\n` +
     `Where she is: ${str(map.whereYouAre)}\n` +
     `Primary strain: ${str(map.primaryStrain)}\n` +

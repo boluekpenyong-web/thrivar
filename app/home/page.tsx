@@ -2,28 +2,31 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS } from "@/lib/thrivar/model";
+import { stageStatus, assessmentIsDone } from "@/lib/thrivar/stages";
 import GenerateMapButton from "@/components/GenerateMapButton";
 import TransformationVisual from "@/components/TransformationVisual";
 import IntelligenceCard from "@/components/IntelligenceCard";
+import StageTracker from "@/components/StageTracker";
 
 const focusRing =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight";
 const primaryButton = `inline-block rounded-md bg-midnight px-5 py-2.5 text-sm text-ivory transition-colors hover:bg-plum ${focusRing}`;
 const label = "text-xs uppercase tracking-[0.14em] text-mineral-deep";
 
-const TEXT_SECTIONS = ["whereYouAre", "primaryStrain", "strongestFoundation", "secondaryTension"];
-const sectionLabel = (k: string) => k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase());
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const stringList = (v: unknown): string[] =>
-  Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "") : [];
 
 const FEATURES = [
   { href: "/week", title: "Weekly Assessment", body: "Review your week and set the next one." },
   { href: "/coach", title: "Coach", body: "Think through a decision or a change." },
   { href: "/journal", title: "Journal", body: "Capture what you notice and discover." },
-  { href: "/dashboard", title: "Pillars", body: "Your six dimensions in detail." },
+  { href: "/dashboard", title: "Pillars", body: "Your six dimensions and your full map." },
 ];
+
+const STATUS_WORD: Record<string, string> = {
+  not_started: "Not started",
+  in_progress: "In progress",
+  completed: "Done",
+};
 
 export default async function HomePage() {
   const supabase = createClient();
@@ -32,8 +35,7 @@ export default async function HomePage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/");
 
-  // Latest two assessments: the newest drives the page, the one before it is
-  // shown as a dashed outline on the radar.
+  // Newest assessment drives the page; the one before it is the dashed outline on the radar.
   const { data: rows } = await supabase
     .from("profiles")
     .select("*")
@@ -49,15 +51,8 @@ export default async function HomePage() {
   const states = (profile.pillar_states ?? null) as Record<string, string> | null;
   const previousScores = (previousProfile?.pillar_scores ?? null) as Record<string, number> | null;
   const map = (profile.transformation_map ?? null) as Record<string, unknown> | null;
+  const hasMap = str(map?.whereYouAre) !== "";
 
-  const textEntries = map
-    ? TEXT_SECTIONS.filter((k) => str(map[k]) !== "").map((k) => [k, str(map[k])] as const)
-    : [];
-  const hasMap = textEntries.length > 0;
-
-  const cycleFocus = (map?.cycleFocus ?? null) as { stage?: string; why?: string } | null;
-  const strengths = stringList(map?.strengths);
-  const nextSteps = stringList(map?.nextSteps);
   const priorities = (Array.isArray(map?.priorities) ? (map!.priorities as unknown[]) : [])
     .map((p) => {
       const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
@@ -73,160 +68,195 @@ export default async function HomePage() {
         state: states?.[p.key] ?? "",
       }))
     : [];
+  const labelOf = Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string]));
 
-  // This week's steps, to find the next meaningful one. If the table is missing, Home still works.
+  // What she is changing. If these tables are missing, Home still works.
+  const { data: focusRows } = await supabase
+    .from("transformations")
+    .select("id, dimension, from_state, to_state, status")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .limit(1);
+  const focus = focusRows?.[0] ?? null;
+
+  // What she is doing now
   const { data: weekRows } = await supabase
     .from("weekly_assignments")
-    .select("week_number, title, why, status")
+    .select("week_number, title, status")
     .eq("user_id", user.id)
     .order("week_number", { ascending: false })
     .order("created_at", { ascending: true })
     .limit(8);
-  const thisWeek = (weekRows ?? []).filter((r) => r.week_number === weekRows?.[0]?.week_number);
-  const unfinished = thisWeek.find((r) => r.status !== "completed");
+  const latestWeek = weekRows?.[0]?.week_number ?? null;
+  const thisWeek = (weekRows ?? []).filter((r) => r.week_number === latestWeek);
 
-  let next: { title: string; body: string; href: string; cta: string } | null = null;
-  if (!hasMap) {
-    next = null;
-  } else if (thisWeek.length === 0) {
-    next = {
-      title: nextSteps[0] ?? "Plan your first week",
-      body: "Turn your map into a few small steps for this week.",
-      href: "/week",
-      cta: "Plan my week",
+  let assessmentDone = false;
+  if (latestWeek !== null) {
+    const { data: rev } = await supabase
+      .from("weekly_reviews")
+      .select("answers")
+      .eq("user_id", user.id)
+      .eq("week_number", latestWeek)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    assessmentDone = assessmentIsDone(rev?.answers);
+  }
+
+  // Reflection: journal entries and coach conversations
+  const { count: journalCount } = await supabase
+    .from("journal_entries")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+  const { count: coachCount } = await supabase
+    .from("coach_conversations")
+    .select("id", { count: "exact", head: true })
+    .eq("user_id", user.id);
+
+  const { done, current } = stageStatus({
+    hasMap,
+    reflections: (journalCount ?? 0) + (coachCount ?? 0),
+    hasFocus: !!focus,
+    completedSteps: thisWeek.filter((r) => r.status === "completed").length,
+    assessmentDone,
+  });
+
+  // One clear next move, from where she actually is
+  let nextMove: { text: string; href?: string; cta?: string; map?: boolean; second?: { href: string; cta: string } };
+  if (current === 0) {
+    nextMove = { text: "Turn your assessment into a Transformation Map.", map: true };
+  } else if (current === 1) {
+    nextMove = {
+      text: "Spend a few minutes with what your map shows before you decide what to change.",
+      href: "/journal",
+      cta: "Write in your journal",
+      second: { href: "/coach", cta: "Talk it through with your coach" },
     };
-  } else if (unfinished) {
-    next = {
-      title: String(unfinished.title),
-      body: str(unfinished.why) || "A step you set for this week.",
+  } else if (current === 2) {
+    nextMove = {
+      text: "Pick the one thing you want to change. Your steps, assessments and coach will work from it.",
+      href: "/focus",
+      cta: "Choose your focus",
+    };
+  } else if (current === 3) {
+    nextMove = {
+      text: thisWeek.length === 0 ? "Turn your focus into a few small steps for this week." : "Take this week’s steps, one at a time.",
       href: "/week",
-      cta: "Open Weekly Assessment",
+      cta: thisWeek.length === 0 ? "Plan my week" : "Open this week’s steps",
+    };
+  } else if (current === 4) {
+    nextMove = {
+      text: "Look back on the week in your own words, and set the next one.",
+      href: "/week",
+      cta: "Complete your Weekly Assessment",
     };
   } else {
-    next = {
-      title: "Your steps for this week are done",
-      body: "Take a few minutes to review the week and set the next one.",
+    nextMove = {
+      text: "This week is complete. Start the next week, or choose a new focus.",
       href: "/week",
-      cta: "Review my week",
+      cta: "Start the next week",
+      second: { href: "/focus", cta: "Review my focus" },
     };
   }
 
-  const focusWhy = str(cycleFocus?.why);
-  const focusStage = str(cycleFocus?.stage);
-
   return (
     <main className="mx-auto max-w-[1040px] px-5 pb-20 pt-10 text-midnight sm:pt-14">
-      {/* Primary experience: one composition, not separate widgets */}
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-2 lg:items-start">
-        <div className="lg:col-start-1 lg:row-start-1">
+      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1.05fr_1fr] lg:items-start">
+        <div>
           <h1 className="font-display text-3xl text-midnight sm:text-4xl">Welcome back</h1>
           <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
 
-          {hasMap ? (
-            <div className="mt-8">
-              <p className={label}>Where you are right now</p>
-              <p className="mt-2 text-lg leading-relaxed text-midnight">{str(map?.whereYouAre)}</p>
-
-              {focusWhy && (
-                <div className="mt-6">
-                  <p className={label}>
-                    What matters now{focusStage ? ` · ${capitalise(focusStage)}` : ""}
-                  </p>
-                  <p className="mt-2 leading-relaxed text-midnight/85">{focusWhy}</p>
-                </div>
-              )}
-
-              <p className="mt-6 text-sm">
-                <a href="#map" className="text-midnight underline underline-offset-4">
-                  Read your full Transformation Map
-                </a>
-              </p>
-            </div>
-          ) : (
-            <div className="mt-8">
-              <p className="leading-relaxed text-midnight/85">
-                Your six dimensions are on the right. Generate your Transformation Map to see where you are, what
-                matters now, and your next step.
-              </p>
-              <div className="mt-5">
-                <GenerateMapButton profileId={profile.id} />
+          {/* The transformation, in three plain parts */}
+          <div className="mt-8">
+            <p className={label}>What we&rsquo;re changing</p>
+            {focus ? (
+              <div className="mt-2">
+                <h2 className="font-display text-2xl leading-snug text-midnight">{focus.to_state}</h2>
+                <p className="mt-2 text-sm leading-relaxed text-midnight/80">
+                  <span className="font-medium text-midnight">From:</span> {focus.from_state}
+                </p>
+                <p className="mt-2 flex flex-wrap items-center gap-3 text-sm">
+                  {focus.dimension && (
+                    <span className="rounded-full border border-champagne px-3 py-0.5 text-xs text-mineral-deep">
+                      {labelOf[focus.dimension] ?? focus.dimension}
+                    </span>
+                  )}
+                  <Link href="/focus" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
+                    Edit
+                  </Link>
+                </p>
               </div>
+            ) : (
+              <p className="mt-2 text-midnight/85">
+                {hasMap ? "Nothing chosen yet. Your map shows where you are; a focus says what you will do about it." : "Start with your map."}
+              </p>
+            )}
+          </div>
+
+          <div className="mt-8 border-t border-champagne pt-6">
+            <p className={label}>What we&rsquo;re doing now</p>
+            {thisWeek.length > 0 ? (
+              <ul className="mt-2 space-y-1.5">
+                {thisWeek.slice(0, 3).map((r, i) => (
+                  <li key={i} className="flex items-baseline justify-between gap-4 text-sm text-midnight/90">
+                    <span>{String(r.title)}</span>
+                    <span className="shrink-0 text-xs text-mineral-deep">{STATUS_WORD[String(r.status)] ?? ""}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-sm text-midnight/85">No steps for this week yet.</p>
+            )}
+          </div>
+
+          <div className="mt-8 border-t border-champagne pt-6">
+            <p className={label}>Where you are</p>
+            <div className="mt-4">
+              <StageTracker done={done} current={current} />
             </div>
-          )}
+            <p className="mt-5 text-sm leading-relaxed text-midnight/85">{nextMove.text}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+              {nextMove.map ? (
+                <GenerateMapButton profileId={profile.id} />
+              ) : (
+                <Link href={nextMove.href!} className={primaryButton}>
+                  {nextMove.cta}
+                </Link>
+              )}
+              {nextMove.second && (
+                <Link
+                  href={nextMove.second.href}
+                  className={`text-sm text-midnight underline underline-offset-4 ${focusRing}`}
+                >
+                  {nextMove.second.cta}
+                </Link>
+              )}
+            </div>
+          </div>
         </div>
 
         {dimensions.length > 0 && (
-          <div className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <div>
             <p className={label}>Your six dimensions</p>
             <div className="mt-3">
               <TransformationVisual dimensions={dimensions} priorities={priorities} previous={previousScores} />
             </div>
-          </div>
-        )}
-
-        {next && (
-          <div className="lg:col-start-1 lg:row-start-2">
-            <p className={label}>Your next step</p>
-            <div className="mt-2 border-t border-champagne pt-4">
-              <h2 className="font-display text-xl text-midnight">{next.title}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-midnight/80">{next.body}</p>
-              <div className="mt-4">
-                <Link href={next.href} className={primaryButton}>
-                  {next.cta}
+            {hasMap && (
+              <p className="mt-4 text-sm">
+                <Link href="/dashboard" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
+                  Read your full Transformation Map
                 </Link>
-              </div>
-            </div>
+              </p>
+            )}
           </div>
         )}
-
-        <div className="lg:col-start-1 lg:row-start-3">
-          <IntelligenceCard />
-        </div>
       </div>
 
-      {/* The full map, for reading and revisiting */}
-      {hasMap && (
-        <section id="map" className="mt-20 scroll-mt-6 border-t border-champagne pt-10">
-          <h2 className="font-display text-2xl text-midnight">Your Transformation Map</h2>
-          <p className="mt-2 max-w-xl text-sm leading-relaxed text-mineral-deep">
-            A reflection of where you are right now. It is not a verdict on who you are, and it can change as you do.
-          </p>
+      <div className="mt-14">
+        <IntelligenceCard />
+      </div>
 
-          <div className="mt-8 grid gap-x-14 gap-y-8 md:grid-cols-2">
-            {textEntries.map(([k, v]) => (
-              <div key={k} className="border-l-2 border-champagne pl-4">
-                <h3 className="text-sm font-medium text-midnight">{sectionLabel(k)}</h3>
-                <p className="mt-1 leading-relaxed text-midnight/85">{v}</p>
-              </div>
-            ))}
-
-            {strengths.length > 0 && (
-              <div className="border-l-2 border-champagne pl-4">
-                <h3 className="text-sm font-medium text-midnight">Strengths to build on</h3>
-                <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed text-midnight/85">
-                  {strengths.map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {nextSteps.length > 0 && (
-              <div className="border-l-2 border-champagne pl-4">
-                <h3 className="text-sm font-medium text-midnight">Next steps from your map</h3>
-                <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed text-midnight/85">
-                  {nextSteps.map((s, i) => (
-                    <li key={i}>{s}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* Secondary: the four ways to work with it */}
-      <section className="mt-20 border-t border-champagne pt-10">
+      <section className="mt-16 border-t border-champagne pt-10">
         <h2 className="font-display text-2xl text-midnight">Continue your work</h2>
         <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
@@ -243,26 +273,7 @@ export default async function HomePage() {
         </ul>
       </section>
 
-      {dimensions.length > 0 && (
-        <details className="mt-12">
-          <summary className="cursor-pointer text-sm text-midnight underline underline-offset-4">
-            See all six scores
-          </summary>
-          <div className="mt-3 max-w-md">
-            {dimensions.map((d) => (
-              <div key={d.key} className="flex justify-between border-b border-midnight/10 py-3 text-sm">
-                <span>
-                  {d.label}
-                  {d.state ? <span className="text-mineral-deep"> · {d.state}</span> : null}
-                </span>
-                <span>{d.score}</span>
-              </div>
-            ))}
-          </div>
-        </details>
-      )}
-
-      <p className="mt-8">
+      <p className="mt-10">
         <Link href="/assessment" className="text-sm text-mineral-deep underline underline-offset-4 hover:text-midnight">
           Retake the assessment
         </Link>

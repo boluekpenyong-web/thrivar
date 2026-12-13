@@ -5,7 +5,6 @@ import { PILLARS } from "@/lib/thrivar/model";
 import WeekClient, { type Assignment, type HistoryItem } from "@/components/WeekClient";
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
-const capitalise = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export default async function WeekPage() {
   const supabase = createClient();
@@ -25,12 +24,6 @@ export default async function WeekPage() {
 
   const map = (profile.transformation_map ?? null) as Record<string, unknown> | null;
   const hasMap = str(map?.whereYouAre) !== "";
-  const focusObj = (map?.cycleFocus && typeof map.cycleFocus === "object" ? map.cycleFocus : {}) as Record<
-    string,
-    unknown
-  >;
-  const focusStage = str(focusObj.stage);
-  const focusWhy = str(focusObj.why);
 
   const dimensions = PILLARS.map((p) => ({ key: p.key as string, label: p.label as string }));
 
@@ -42,6 +35,15 @@ export default async function WeekPage() {
       return dimensions.find((x) => x.key === d || x.label.toLowerCase() === d)?.key ?? "";
     })
     .filter(Boolean);
+
+  // The focus she has chosen (what we are changing)
+  const { data: focusRows } = await supabase
+    .from("transformations")
+    .select("dimension, from_state, to_state")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .limit(1);
+  const chosenFocus = focusRows?.[0] ?? null;
 
   const { data: latest } = await supabase
     .from("weekly_assignments")
@@ -136,13 +138,29 @@ export default async function WeekPage() {
           : "A structured review of your week, and a clear set of priorities for the next."}
       </p>
 
-      {hasMap && focusWhy && (
+      {chosenFocus ? (
         <div className="mt-8 border-t border-champagne pt-5">
-          <p className="text-xs uppercase tracking-[0.14em] text-mineral-deep">
-            Your focus right now{focusStage ? ` · ${capitalise(focusStage)}` : ""}
+          <p className="text-xs uppercase tracking-[0.14em] text-mineral-deep">What we&rsquo;re changing</p>
+          <p className="mt-2 font-display text-lg leading-snug text-midnight">{chosenFocus.to_state}</p>
+          <p className="mt-1 text-sm">
+            <Link href="/focus" className="text-midnight underline underline-offset-4">
+              View or edit
+            </Link>
           </p>
-          <p className="mt-2 text-sm leading-relaxed text-midnight/85">{focusWhy}</p>
         </div>
+      ) : (
+        hasMap && (
+          <div className="mt-8 border-t border-champagne pt-5">
+            <p className="text-xs uppercase tracking-[0.14em] text-mineral-deep">What we&rsquo;re changing</p>
+            <p className="mt-2 text-sm leading-relaxed text-midnight/85">
+              You have not chosen a focus yet.{" "}
+              <Link href="/focus" className="text-midnight underline underline-offset-4">
+                Choose one
+              </Link>{" "}
+              and your steps will be built around it.
+            </p>
+          </div>
+        )
       )}
 
       {!hasMap && !hasWeek && (
