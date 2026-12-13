@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS, type PillarKey } from "@/lib/thrivar/model";
+import TransformationVisual from "@/components/TransformationVisual";
 
 const label = "text-xs uppercase tracking-[0.14em] text-mineral-deep mb-2";
 
@@ -24,9 +25,10 @@ export default async function DashboardPage() {
     .select("*")
     .eq("user_id", user.id)
     .order("completed_at", { ascending: false })
-    .limit(1);
+    .limit(2);
 
   const profile = profiles?.[0];
+  const previousScores = (profiles?.[1]?.pillar_scores ?? null) as Record<string, number> | null;
 
   if (!profile) {
     redirect("/assessment");
@@ -154,6 +156,20 @@ export default async function DashboardPage() {
             </p>
           </>
         )}
+
+        <div className="mb-10">
+          <p className={label}>Your six dimensions</p>
+          <TransformationVisual
+            dimensions={PILLARS.map((p) => ({
+              key: p.key as string,
+              label: p.label as string,
+              score: typeof scores[p.key] === "number" ? scores[p.key] : 0,
+              state: states[p.key] ?? "",
+            }))}
+            priorities={priorities.map((p) => ({ dimension: p.key, why: p.why }))}
+            previous={previousScores}
+          />
+        </div>
 
         <div className="space-y-5 mb-6">
           <p className={label}>Your six pillars, in detail</p>

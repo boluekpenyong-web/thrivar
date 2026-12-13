@@ -15,19 +15,6 @@ const label = "text-xs uppercase tracking-[0.14em] text-mineral-deep";
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
-const FEATURES = [
-  { href: "/week", title: "Weekly Assessment", body: "Review your week and set the next one." },
-  { href: "/coach", title: "Coach", body: "Think through a decision or a change." },
-  { href: "/journal", title: "Journal", body: "Capture what you notice and discover." },
-  { href: "/dashboard", title: "Pillars", body: "Your six dimensions and your full map." },
-];
-
-const STATUS_WORD: Record<string, string> = {
-  not_started: "Not started",
-  in_progress: "In progress",
-  completed: "Done",
-};
-
 export default async function HomePage() {
   const supabase = createClient();
   const {
@@ -159,62 +146,44 @@ export default async function HomePage() {
     };
   }
 
+  const stepsDone = thisWeek.filter((r) => r.status === "completed").length;
+
   return (
-    <main className="mx-auto max-w-[1040px] px-5 pb-20 pt-10 text-midnight sm:pt-14">
-      <div className="grid gap-x-14 gap-y-10 lg:grid-cols-[1.05fr_1fr] lg:items-start">
+    <main className="mx-auto max-w-[960px] px-5 pb-16 pt-10 text-midnight sm:pt-14">
+      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
         <div>
           <h1 className="font-display text-3xl text-midnight sm:text-4xl">Welcome back</h1>
           <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
 
-          {/* The transformation, in three plain parts */}
           <div className="mt-8">
             <p className={label}>What we&rsquo;re changing</p>
             {focus ? (
               <div className="mt-2">
                 <h2 className="font-display text-2xl leading-snug text-midnight">{focus.to_state}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-midnight/80">
-                  <span className="font-medium text-midnight">From:</span> {focus.from_state}
-                </p>
-                <p className="mt-2 flex flex-wrap items-center gap-3 text-sm">
-                  {focus.dimension && (
-                    <span className="rounded-full border border-champagne px-3 py-0.5 text-xs text-mineral-deep">
-                      {labelOf[focus.dimension] ?? focus.dimension}
-                    </span>
-                  )}
+                <p className="mt-2 text-sm text-midnight/75">
+                  From: {focus.from_state}
+                  {focus.dimension ? ` · ${labelOf[focus.dimension] ?? focus.dimension}` : ""}
+                  {" · "}
                   <Link href="/focus" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
                     Edit
                   </Link>
                 </p>
+                {thisWeek.length > 0 && (
+                  <p className="mt-2 text-sm text-midnight/75">
+                    This week: {stepsDone} of {thisWeek.length} steps done.
+                  </p>
+                )}
               </div>
             ) : (
               <p className="mt-2 text-midnight/85">
-                {hasMap ? "Nothing chosen yet. Your map shows where you are; a focus says what you will do about it." : "Start with your map."}
+                {hasMap ? "Nothing chosen yet." : "Start with your map."}
               </p>
             )}
           </div>
 
-          <div className="mt-8 border-t border-champagne pt-6">
-            <p className={label}>What we&rsquo;re doing now</p>
-            {thisWeek.length > 0 ? (
-              <ul className="mt-2 space-y-1.5">
-                {thisWeek.slice(0, 3).map((r, i) => (
-                  <li key={i} className="flex items-baseline justify-between gap-4 text-sm text-midnight/90">
-                    <span>{String(r.title)}</span>
-                    <span className="shrink-0 text-xs text-mineral-deep">{STATUS_WORD[String(r.status)] ?? ""}</span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="mt-2 text-sm text-midnight/85">No steps for this week yet.</p>
-            )}
-          </div>
-
-          <div className="mt-8 border-t border-champagne pt-6">
-            <p className={label}>Where you are</p>
-            <div className="mt-4">
-              <StageTracker done={done} current={current} />
-            </div>
-            <p className="mt-5 text-sm leading-relaxed text-midnight/85">{nextMove.text}</p>
+          <div className="mt-8">
+            <p className={label}>Your next step</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-midnight/85">{nextMove.text}</p>
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
               {nextMove.map ? (
                 <GenerateMapButton profileId={profile.id} />
@@ -236,45 +205,27 @@ export default async function HomePage() {
         </div>
 
         {dimensions.length > 0 && (
-          <div>
-            <p className={label}>Your six dimensions</p>
-            <div className="mt-3">
-              <TransformationVisual dimensions={dimensions} priorities={priorities} previous={previousScores} />
-            </div>
-            {hasMap && (
-              <p className="mt-4 text-sm">
-                <Link href="/dashboard" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
-                  Read your full Transformation Map
-                </Link>
-              </p>
-            )}
+          <div className="mx-auto w-full max-w-[360px]">
+            <TransformationVisual dimensions={dimensions} priorities={priorities} previous={previousScores} compact />
+            <p className="mt-2 text-center text-sm">
+              <Link href="/dashboard" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
+                See your map and pillars
+              </Link>
+            </p>
           </div>
         )}
       </div>
 
-      <div className="mt-14">
+      <div className="mt-12 border-t border-champagne pt-6">
+        <StageTracker done={done} current={current} />
+      </div>
+
+      <div className="mt-10 [&_section]:p-6 sm:[&_section]:p-7 [&_p]:text-lg sm:[&_p]:text-xl">
         <IntelligenceCard />
       </div>
 
-      <section className="mt-16 border-t border-champagne pt-10">
-        <h2 className="font-display text-2xl text-midnight">Continue your work</h2>
-        <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {FEATURES.map((f) => (
-            <li key={f.href}>
-              <Link
-                href={f.href}
-                className={`block h-full rounded-md border border-champagne p-5 transition-colors hover:border-midnight/50 hover:bg-tonal ${focusRing}`}
-              >
-                <span className="font-display text-lg text-midnight">{f.title}</span>
-                <span className="mt-2 block text-sm leading-relaxed text-midnight/75">{f.body}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <p className="mt-10">
-        <Link href="/assessment" className="text-sm text-mineral-deep underline underline-offset-4 hover:text-midnight">
+      <p className="mt-8 text-sm text-mineral-deep">
+        <Link href="/assessment" className="underline underline-offset-4 hover:text-midnight">
           Retake the assessment
         </Link>
       </p>

@@ -25,7 +25,23 @@ export default function CoachPage() {
   const [loadingThread, setLoadingThread] = useState(false);
   const [error, setError] = useState("");
   const [showList, setShowList] = useState(false); // mobile only
+  const [kept, setKept] = useState<Record<string, "saving" | "kept" | "failed">>({});
   const endRef = useRef<HTMLDivElement>(null);
+
+  async function keep(key: string, body: string) {
+    if (kept[key] === "saving" || kept[key] === "kept") return;
+    setKept((k) => ({ ...k, [key]: "saving" }));
+    try {
+      const res = await fetch("/api/insights", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ body, source: "coach" }),
+      });
+      setKept((k) => ({ ...k, [key]: res.ok ? "kept" : "failed" }));
+    } catch {
+      setKept((k) => ({ ...k, [key]: "failed" }));
+    }
+  }
 
   async function refreshList() {
     try {
@@ -226,6 +242,28 @@ export default function CoachPage() {
                   }`}
                 >
                   {m.content}
+                  {m.role === "assistant" && (
+                    <div className="mt-2 flex items-center gap-3 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => keep(`${activeId ?? "new"}-${i}`, m.content)}
+                        disabled={kept[`${activeId ?? "new"}-${i}`] === "saving" || kept[`${activeId ?? "new"}-${i}`] === "kept"}
+                        className={`text-mineral-deep underline underline-offset-4 hover:text-midnight disabled:no-underline ${focusRing}`}
+                      >
+                        {kept[`${activeId ?? "new"}-${i}`] === "kept" ? "Kept" : "Keep this"}
+                      </button>
+                      {kept[`${activeId ?? "new"}-${i}`] === "kept" && (
+                        <Link href="/becoming" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
+                          See in Becoming
+                        </Link>
+                      )}
+                      {kept[`${activeId ?? "new"}-${i}`] === "failed" && (
+                        <span role="alert" className="text-red-700">
+                          Could not keep that. Try again.
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
