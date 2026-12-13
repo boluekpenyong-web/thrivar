@@ -16,6 +16,7 @@ type Props = {
   dimensions: MapDimension[]; // the six dimensions, in display order
   priorities?: Priority[]; // from the saved map, if any
   previous?: Record<string, number> | null; // scores from an earlier assessment, if any
+  compact?: boolean; // chart only: no dimension buttons, detail panel or caveat (used on Home)
 };
 
 // Brand colours (kept as hex so the SVG never depends on Tailwind purging).
@@ -46,7 +47,7 @@ function ratioOf(score: number) {
   return Math.min(1, Math.max(0.06, score / 100));
 }
 
-export default function TransformationVisual({ dimensions, priorities = [], previous }: Props) {
+export default function TransformationVisual({ dimensions, priorities = [], previous, compact = false }: Props) {
   const n = dimensions.length;
   const priorityKeys = priorities.map((p) => p.dimension);
   const [selectedKey, setSelectedKey] = useState(
@@ -170,6 +171,8 @@ export default function TransformationVisual({ dimensions, priorities = [], prev
         )}
       </p>
 
+      {!compact && (
+        <>
       {/* tappable dimension selector (also the keyboard and screen reader route) */}
       <div className="mt-5 flex flex-wrap justify-center gap-2" role="group" aria-label="Choose a dimension to read about">
         {dimensions.map((d) => {
@@ -228,6 +231,8 @@ export default function TransformationVisual({ dimensions, priorities = [], prev
         Each score comes from two statements you rated, scaled to 100. This picture is a mirror for reflection, not a
         measurement of who you are, and it can change as you do.
       </p>
+        </>
+      )}
     </div>
   );
 }

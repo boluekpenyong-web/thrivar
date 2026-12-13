@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // Top of the page: only the wordmark and Log out.
-// Bottom of the page: the four ways to work (plus Home), on every page except Home itself,
-// where the same four entry points already sit lower on the page.
+// Bottom of the page: the ways to work (plus Home), on every page, including Home.
 const links = [
   { href: "/home", label: "Home", short: "Home" },
   { href: "/week", label: "Weekly Assessment", short: "Assessment" },
   { href: "/coach", label: "Coach", short: "Coach" },
   { href: "/journal", label: "Journal", short: "Journal" },
   { href: "/dashboard", label: "Pillars", short: "Pillars" },
+  { href: "/becoming", label: "Becoming", short: "Becoming" },
 ];
 
 const focusRing =
@@ -20,7 +20,7 @@ const focusRing =
 export default function Nav() {
   const pathname = usePathname();
   const onHome = pathname === "/home";
-  const width = onHome ? "max-w-[1040px]" : "max-w-[640px]";
+  const width = onHome ? "max-w-[960px]" : "max-w-[640px]";
 
   return (
     <>
@@ -38,12 +38,11 @@ export default function Nav() {
         </form>
       </header>
 
-      {!onHome && (
-        <nav
+      <nav
           aria-label="Main"
           className="fixed inset-x-0 bottom-0 z-20 h-14 border-t border-midnight/15 bg-ivory"
         >
-          <ul className="mx-auto flex h-full max-w-[760px]">
+          <ul className="mx-auto flex h-full max-w-[820px]">
             {links.map((l) => {
               const active = pathname === l.href;
               return (
@@ -51,7 +50,7 @@ export default function Nav() {
                   <Link
                     href={l.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-full items-center justify-center border-t-[3px] px-1 text-center text-xs transition-colors sm:text-sm ${focusRing} ${
+                    className={`flex h-full items-center justify-center border-t-[3px] px-0.5 text-center text-[10px] sm:px-1 transition-colors sm:text-xs md:text-sm ${focusRing} ${
                       active
                         ? "border-champagne font-medium text-midnight"
                         : "border-transparent text-mineral-deep hover:text-midnight"
@@ -65,7 +64,6 @@ export default function Nav() {
             })}
           </ul>
         </nav>
-      )}
     </>
   );
 }
