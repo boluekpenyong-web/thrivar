@@ -146,6 +146,19 @@ export default async function HomePage() {
     };
   }
 
+  // With no focus chosen yet, still say what the map suggests starting with, so this is never empty.
+  let suggestion: { label: string; why: string } | null = null;
+  if (!focus && hasMap) {
+    if (priorities.length > 0) {
+      suggestion = { label: labelOf[priorities[0].dimension] ?? priorities[0].dimension, why: priorities[0].why };
+    } else if (dimensions.length > 0) {
+      const sorted = [...dimensions].sort((a, b) => a.score - b.score);
+      if (sorted[0].score !== sorted[sorted.length - 1].score) {
+        suggestion = { label: sorted[0].label, why: "This is where your answers were lowest, so it is a natural place to begin." };
+      }
+    }
+  }
+
   const stepsDone = thisWeek.filter((r) => r.status === "completed").length;
 
   return (
@@ -155,28 +168,37 @@ export default async function HomePage() {
           <h1 className="font-display text-3xl text-midnight sm:text-4xl">Welcome back</h1>
           <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
 
-          <div className="mt-8">
+          <div className="mt-8 rounded-md border border-champagne p-6">
             <p className={label}>What we&rsquo;re changing</p>
             {focus ? (
-              <div className="mt-2">
-                <h2 className="font-display text-2xl leading-snug text-midnight">{focus.to_state}</h2>
-                <p className="mt-2 text-sm text-midnight/75">
-                  From: {focus.from_state}
-                  {focus.dimension ? ` · ${labelOf[focus.dimension] ?? focus.dimension}` : ""}
-                  {" · "}
+              <>
+                <h2 className="mt-3 font-display text-2xl leading-snug text-midnight sm:text-[28px]">{focus.to_state}</h2>
+                <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-champagne pt-4 text-sm">
+                  <div>
+                    <dt className="text-xs text-mineral-deep">Area</dt>
+                    <dd className="mt-1 text-midnight">{focus.dimension ? labelOf[focus.dimension] ?? focus.dimension : "Not set"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-mineral-deep">This week</dt>
+                    <dd className="mt-1 text-midnight">{thisWeek.length > 0 ? `${stepsDone} of ${thisWeek.length} steps` : "No steps yet"}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-xs text-mineral-deep">Stage</dt>
+                    <dd className="mt-1 text-midnight">{current > 4 ? "Integrate" : ["Understand", "Make sense", "Choose", "Act", "Integrate"][current]}</dd>
+                  </div>
+                </dl>
+                <p className="mt-4 text-sm text-midnight/75">
+                  From: {focus.from_state}{" · "}
                   <Link href="/focus" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
                     Edit
                   </Link>
                 </p>
-                {thisWeek.length > 0 && (
-                  <p className="mt-2 text-sm text-midnight/75">
-                    This week: {stepsDone} of {thisWeek.length} steps done.
-                  </p>
-                )}
-              </div>
+              </>
             ) : (
-              <p className="mt-2 text-midnight/85">
-                {hasMap ? "Nothing chosen yet." : "Start with your map."}
+              <p className="mt-3 text-[15px] leading-relaxed text-midnight/85">
+                {hasMap
+                  ? "You have not chosen what to change yet. One clear focus is what turns your map into a plan."
+                  : "Start with your map. It shows where you are, and from there you choose what to change."}
               </p>
             )}
           </div>

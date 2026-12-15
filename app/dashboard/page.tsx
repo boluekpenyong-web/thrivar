@@ -40,6 +40,8 @@ export default async function DashboardPage() {
   // The saved map is read defensively, so an older or incomplete map never crashes the page.
   const raw = (profile.transformation_map ?? null) as Record<string, unknown> | null;
   const whereYouAre = str(raw?.whereYouAre);
+  const vals = PILLARS.map((p) => scores[p.key]).filter((v): v is number => typeof v === "number");
+  const flat = vals.length > 0 && Math.max(...vals) - Math.min(...vals) <= 5;
   const hasMap = whereYouAre !== "";
   const strongest = str(raw?.strongestFoundation);
   const strain = str(raw?.primaryStrain);
@@ -71,9 +73,13 @@ export default async function DashboardPage() {
           <>
             <h1 className="font-display text-3xl text-midnight">Your current landscape</h1>
             <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
-            <p className="mt-6 mb-10 text-lg leading-relaxed text-midnight">{whereYouAre}</p>
+            <p className="mt-6 mb-10 text-lg leading-relaxed text-midnight">
+              {flat
+                ? "Your answers sat in the same place across all six dimensions, so no single area stands out yet. Choosing one thing to change gives this map something to move against."
+                : whereYouAre}
+            </p>
 
-            {(strongest || strain) && (
+            {!flat && (strongest || strain) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
                 {strongest && (
                   <div className="rounded-md p-5 border border-champagne">
@@ -91,7 +97,7 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            <div className="rounded-md p-6 bg-midnight text-ivory mb-8">
+            {!flat && <div className="rounded-md p-6 bg-midnight text-ivory mb-8">
               <p className="text-xs uppercase tracking-[0.14em] text-ivory/70 mb-2">Current Edge</p>
               {profile.primary_edge ? (
                 <p className="font-display text-2xl mb-2">{profile.primary_edge}</p>
@@ -104,7 +110,7 @@ export default async function DashboardPage() {
                   {focusWhy}
                 </p>
               )}
-            </div>
+            </div>}
 
             {strengths.length > 0 && (
               <div className="mb-8">

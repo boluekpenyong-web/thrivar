@@ -50,14 +50,13 @@ export default function Nav() {
                   <Link
                     href={l.href}
                     aria-current={active ? "page" : undefined}
-                    className={`flex h-full items-center justify-center border-t-[3px] px-0.5 text-center text-[10px] sm:px-1 transition-colors sm:text-xs md:text-sm ${focusRing} ${
+                    className={`flex h-full items-center justify-center border-t-[3px] px-0.5 text-center text-[11px] transition-colors sm:text-sm ${focusRing} ${
                       active
                         ? "border-champagne font-medium text-midnight"
                         : "border-transparent text-mineral-deep hover:text-midnight"
                     }`}
                   >
-                    <span className="sm:hidden">{l.short}</span>
-                    <span className="hidden sm:inline">{l.label}</span>
+                    {l.short}
                   </Link>
                 </li>
               );
