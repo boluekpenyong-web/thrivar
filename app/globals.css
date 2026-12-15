@@ -2,10 +2,16 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fonts (Playfair Display and Inter) are loaded in app/layout.tsx via next/font. */
+/* Fonts (Cormorant Garamond for headings, Manrope for everything else) are loaded in app/layout.tsx via next/font. */
 
 body {
   background-color: #F6F2EA; /* Warm Ivory */
   color: #202039; /* Midnight Ink */
   -webkit-font-smoothing: antialiased;
+}
+
+/* Cormorant runs light and small, so keep it a little heavier and larger than its size class says. */
+.font-display {
+  font-weight: 600;
+  letter-spacing: -0.005em;
 }

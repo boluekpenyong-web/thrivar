@@ -10,8 +10,8 @@ const links = [
   { href: "/week", label: "Weekly Assessment", short: "Assessment" },
   { href: "/coach", label: "Coach", short: "Coach" },
   { href: "/journal", label: "Journal", short: "Journal" },
-  { href: "/dashboard", label: "Pillars", short: "Pillars" },
-  { href: "/becoming", label: "Becoming", short: "Becoming" },
+  { href: "/dashboard", label: "Map", short: "Map" },
+  { href: "/becoming", label: "Transformation Log", short: "Log" },
 ];
 
 const focusRing =

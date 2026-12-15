@@ -254,7 +254,7 @@ export default function CoachPage() {
                       </button>
                       {kept[`${activeId ?? "new"}-${i}`] === "kept" && (
                         <Link href="/becoming" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
-                          See in Becoming
+                          See in your Log
                         </Link>
                       )}
                       {kept[`${activeId ?? "new"}-${i}`] === "failed" && (

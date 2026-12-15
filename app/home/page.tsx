@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { PILLARS } from "@/lib/thrivar/model";
 import { stageStatus, assessmentIsDone } from "@/lib/thrivar/stages";
 import GenerateMapButton from "@/components/GenerateMapButton";
-import TransformationVisual from "@/components/TransformationVisual";
+import SuggestedFocus from "@/components/SuggestedFocus";
 import IntelligenceCard from "@/components/IntelligenceCard";
 import StageTracker from "@/components/StageTracker";
 
@@ -31,30 +31,11 @@ export default async function HomePage() {
     .limit(2);
 
   const profile = rows?.[0] ?? null;
-  const previousProfile = rows?.[1] ?? null;
   if (!profile) redirect("/assessment");
 
-  const scores = (profile.pillar_scores ?? null) as Record<string, number> | null;
-  const states = (profile.pillar_states ?? null) as Record<string, string> | null;
-  const previousScores = (previousProfile?.pillar_scores ?? null) as Record<string, number> | null;
   const map = (profile.transformation_map ?? null) as Record<string, unknown> | null;
   const hasMap = str(map?.whereYouAre) !== "";
 
-  const priorities = (Array.isArray(map?.priorities) ? (map!.priorities as unknown[]) : [])
-    .map((p) => {
-      const o = (p && typeof p === "object" ? p : {}) as Record<string, unknown>;
-      return { dimension: str(o.dimension), why: str(o.why) };
-    })
-    .filter((p) => p.dimension && p.why);
-
-  const dimensions = scores
-    ? PILLARS.map((p) => ({
-        key: p.key as string,
-        label: p.label as string,
-        score: typeof scores[p.key] === "number" ? scores[p.key] : 0,
-        state: states?.[p.key] ?? "",
-      }))
-    : [];
   const labelOf = Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string]));
 
   // What she is changing. If these tables are missing, Home still works.
@@ -90,19 +71,8 @@ export default async function HomePage() {
     assessmentDone = assessmentIsDone(rev?.answers);
   }
 
-  // Reflection: journal entries and coach conversations
-  const { count: journalCount } = await supabase
-    .from("journal_entries")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
-  const { count: coachCount } = await supabase
-    .from("coach_conversations")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", user.id);
-
   const { done, current } = stageStatus({
     hasMap,
-    reflections: (journalCount ?? 0) + (coachCount ?? 0),
     hasFocus: !!focus,
     completedSteps: thisWeek.filter((r) => r.status === "completed").length,
     assessmentDone,
@@ -111,27 +81,21 @@ export default async function HomePage() {
   // One clear next move, from where she actually is
   let nextMove: { text: string; href?: string; cta?: string; map?: boolean; second?: { href: string; cta: string } };
   if (current === 0) {
-    nextMove = { text: "Turn your assessment into a Transformation Map.", map: true };
+    nextMove = { text: "Turn your assessment into a Transformation Map. It shows where you are right now.", map: true };
   } else if (current === 1) {
     nextMove = {
-      text: "Spend a few minutes with what your map shows before you decide what to change.",
-      href: "/journal",
-      cta: "Write in your journal",
-      second: { href: "/coach", cta: "Talk it through with your coach" },
-    };
-  } else if (current === 2) {
-    nextMove = {
-      text: "Pick the one thing you want to change. Your steps, assessments and coach will work from it.",
+      text: "Choose the one thing to change. Your steps, assessments and coach will work from it.",
       href: "/focus",
       cta: "Choose your focus",
+      second: { href: "/dashboard", cta: "Read my map first" },
     };
-  } else if (current === 3) {
+  } else if (current === 2) {
     nextMove = {
       text: thisWeek.length === 0 ? "Turn your focus into a few small steps for this week." : "Take this week’s steps, one at a time.",
       href: "/week",
       cta: thisWeek.length === 0 ? "Plan my week" : "Open this week’s steps",
     };
-  } else if (current === 4) {
+  } else if (current === 3) {
     nextMove = {
       text: "Look back on the week in your own words, and set the next one.",
       href: "/week",
@@ -146,103 +110,81 @@ export default async function HomePage() {
     };
   }
 
-  // With no focus chosen yet, still say what the map suggests starting with, so this is never empty.
-  let suggestion: { label: string; why: string } | null = null;
-  if (!focus && hasMap) {
-    if (priorities.length > 0) {
-      suggestion = { label: labelOf[priorities[0].dimension] ?? priorities[0].dimension, why: priorities[0].why };
-    } else if (dimensions.length > 0) {
-      const sorted = [...dimensions].sort((a, b) => a.score - b.score);
-      if (sorted[0].score !== sorted[sorted.length - 1].score) {
-        suggestion = { label: sorted[0].label, why: "This is where your answers were lowest, so it is a natural place to begin." };
-      }
-    }
-  }
-
   const stepsDone = thisWeek.filter((r) => r.status === "completed").length;
 
+  const stageName = ["Understand", "Choose", "Act", "Integrate"][Math.min(current, 3)];
+
   return (
-    <main className="mx-auto max-w-[960px] px-5 pb-16 pt-10 text-midnight sm:pt-14">
-      <div className="grid gap-x-16 gap-y-10 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
-        <div>
-          <h1 className="font-display text-3xl text-midnight sm:text-4xl">Welcome back</h1>
-          <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
+    <main className="mx-auto max-w-[760px] px-5 pb-16 pt-10 text-midnight sm:pt-14">
+      <h1 className="font-display text-4xl text-midnight sm:text-5xl">Welcome back</h1>
+      <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
 
-          <div className="mt-8 rounded-md border border-champagne p-6">
-            <p className={label}>What we&rsquo;re changing</p>
-            {focus ? (
-              <>
-                <h2 className="mt-3 font-display text-2xl leading-snug text-midnight sm:text-[28px]">{focus.to_state}</h2>
-                <dl className="mt-5 grid grid-cols-3 gap-4 border-t border-champagne pt-4 text-sm">
-                  <div>
-                    <dt className="text-xs text-mineral-deep">Area</dt>
-                    <dd className="mt-1 text-midnight">{focus.dimension ? labelOf[focus.dimension] ?? focus.dimension : "Not set"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-mineral-deep">This week</dt>
-                    <dd className="mt-1 text-midnight">{thisWeek.length > 0 ? `${stepsDone} of ${thisWeek.length} steps` : "No steps yet"}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-xs text-mineral-deep">Stage</dt>
-                    <dd className="mt-1 text-midnight">{current > 4 ? "Integrate" : ["Understand", "Make sense", "Choose", "Act", "Integrate"][current]}</dd>
-                  </div>
-                </dl>
-                <p className="mt-4 text-sm text-midnight/75">
-                  From: {focus.from_state}{" · "}
-                  <Link href="/focus" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
-                    Edit
-                  </Link>
-                </p>
-              </>
-            ) : (
-              <p className="mt-3 text-[15px] leading-relaxed text-midnight/85">
-                {hasMap
-                  ? "You have not chosen what to change yet. One clear focus is what turns your map into a plan."
-                  : "Start with your map. It shows where you are, and from there you choose what to change."}
-              </p>
-            )}
-          </div>
-
-          <div className="mt-8">
-            <p className={label}>Your next step</p>
-            <p className="mt-2 text-[15px] leading-relaxed text-midnight/85">{nextMove.text}</p>
-            <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
-              {nextMove.map ? (
-                <GenerateMapButton profileId={profile.id} />
-              ) : (
-                <Link href={nextMove.href!} className={primaryButton}>
-                  {nextMove.cta}
-                </Link>
-              )}
-              {nextMove.second && (
-                <Link
-                  href={nextMove.second.href}
-                  className={`text-sm text-midnight underline underline-offset-4 ${focusRing}`}
-                >
-                  {nextMove.second.cta}
-                </Link>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {dimensions.length > 0 && (
-          <div className="mx-auto w-full max-w-[360px]">
-            <TransformationVisual dimensions={dimensions} priorities={priorities} previous={previousScores} compact />
-            <p className="mt-2 text-center text-sm">
-              <Link href="/dashboard" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
-                See your map and pillars
-              </Link>
-            </p>
-          </div>
-        )}
-      </div>
-
-      <div className="mt-12 border-t border-champagne pt-6">
+      <div className="mt-8">
         <StageTracker done={done} current={current} />
       </div>
 
-      <div className="mt-10 [&_section]:p-6 sm:[&_section]:p-7 [&_p]:text-lg sm:[&_p]:text-xl">
+      <section className="mt-8 rounded-md border border-champagne p-6 sm:p-8" aria-labelledby="changing-h">
+        <h2 id="changing-h" className={label}>
+          What we&rsquo;re changing
+        </h2>
+        {focus ? (
+          <>
+            <p className="mt-3 font-display text-3xl leading-snug text-midnight sm:text-[34px]">{focus.to_state}</p>
+            <dl className="mt-6 grid grid-cols-3 gap-4 border-t border-champagne pt-5 text-sm">
+              <div>
+                <dt className="text-xs text-mineral-deep">Area</dt>
+                <dd className="mt-1 text-midnight">{focus.dimension ? labelOf[focus.dimension] ?? focus.dimension : "Not set"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-mineral-deep">This week</dt>
+                <dd className="mt-1 text-midnight">{thisWeek.length > 0 ? `${stepsDone} of ${thisWeek.length} steps` : "No steps yet"}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-mineral-deep">Stage</dt>
+                <dd className="mt-1 text-midnight">{stageName}</dd>
+              </div>
+            </dl>
+            <p className="mt-5 text-sm text-midnight/75">
+              From: {focus.from_state}
+              {" · "}
+              <Link href="/focus" className={`text-midnight underline underline-offset-4 ${focusRing}`}>
+                Edit
+              </Link>
+            </p>
+          </>
+        ) : hasMap ? (
+          <SuggestedFocus labelOf={labelOf} />
+        ) : (
+          <p className="mt-3 text-[15px] leading-relaxed text-midnight/85">
+            Start with your map. It shows where you are, and from there you choose what to change.
+          </p>
+        )}
+      </section>
+
+      {(focus || !hasMap) && (
+        <section className="mt-8" aria-labelledby="next-h">
+          <h2 id="next-h" className={label}>
+            Your next step
+          </h2>
+          <p className="mt-2 text-[15px] leading-relaxed text-midnight/85">{nextMove.text}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-3">
+            {nextMove.map ? (
+              <GenerateMapButton profileId={profile.id} />
+            ) : (
+              <Link href={nextMove.href!} className={primaryButton}>
+                {nextMove.cta}
+              </Link>
+            )}
+            {nextMove.second && (
+              <Link href={nextMove.second.href} className={`text-sm text-midnight underline underline-offset-4 ${focusRing}`}>
+                {nextMove.second.cta}
+              </Link>
+            )}
+          </div>
+        </section>
+      )}
+
+      <div className="mt-12 [&_section]:p-6 sm:[&_section]:p-7">
         <IntelligenceCard />
       </div>
 

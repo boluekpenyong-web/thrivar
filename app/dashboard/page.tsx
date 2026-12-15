@@ -66,20 +66,35 @@ export default async function DashboardPage() {
     })
     .filter((p) => p.key && p.why);
 
+  const visual = (
+    <TransformationVisual
+      dimensions={PILLARS.map((p) => ({
+        key: p.key as string,
+        label: p.label as string,
+        score: typeof scores[p.key] === "number" ? scores[p.key] : 0,
+        state: states[p.key] ?? "",
+      }))}
+      priorities={priorities.map((p) => ({ dimension: p.key, why: p.why }))}
+      previous={previousScores}
+    />
+  );
+
   return (
     <main className="min-h-screen bg-ivory px-5 py-10">
       <div className="max-w-[640px] mx-auto">
-        {hasMap ? (
-          <>
-            <h1 className="font-display text-3xl text-midnight">Your current landscape</h1>
-            <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
-            <p className="mt-6 mb-10 text-lg leading-relaxed text-midnight">
-              {flat
-                ? "Your answers sat in the same place across all six dimensions, so no single area stands out yet. Choosing one thing to change gives this map something to move against."
-                : whereYouAre}
-            </p>
+        <h1 className="font-display text-4xl text-midnight">Your Transformation Map</h1>
+        <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
+        <p className="mt-5 text-[15px] leading-relaxed text-midnight/80">
+          Where you are right now, across six dimensions. Tap one to read about it.
+        </p>
 
-            {!flat && (strongest || strain) && (
+        <div className="mt-8 mb-12">{visual}</div>
+
+        {hasMap && !flat && (
+          <>
+            <p className="mb-10 text-lg leading-relaxed text-midnight">{whereYouAre}</p>
+
+            {(strongest || strain) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-10">
                 {strongest && (
                   <div className="rounded-md p-5 border border-champagne">
@@ -97,7 +112,7 @@ export default async function DashboardPage() {
               </div>
             )}
 
-            {!flat && <div className="rounded-md p-6 bg-midnight text-ivory mb-8">
+            <div className="rounded-md p-6 bg-midnight text-ivory mb-8">
               <p className="text-xs uppercase tracking-[0.14em] text-ivory/70 mb-2">Current Edge</p>
               {profile.primary_edge ? (
                 <p className="font-display text-2xl mb-2">{profile.primary_edge}</p>
@@ -110,7 +125,7 @@ export default async function DashboardPage() {
                   {focusWhy}
                 </p>
               )}
-            </div>}
+            </div>
 
             {strengths.length > 0 && (
               <div className="mb-8">
@@ -146,49 +161,15 @@ export default async function DashboardPage() {
                 </ul>
               </div>
             )}
-
-            <p className="text-xs text-mineral-deep leading-relaxed mb-10">
-              This map is a reflection of where you are right now, built from your own answers. It is not a
-              verdict on who you are, and it can change as you do.
-            </p>
-          </>
-        ) : (
-          <>
-            <h1 className="font-display text-3xl text-midnight mb-6">Your current landscape</h1>
-            <span className="-mt-2 mb-6 block h-px w-10 bg-champagne" aria-hidden="true" />
-            <p className="text-sm text-midnight/80 mb-10 leading-relaxed">
-              Your full Transformation Map hasn&apos;t been created yet. Here&apos;s the raw picture from your
-              assessment instead. You can generate your map from Home.
-            </p>
           </>
         )}
 
-        <div className="mb-10">
-          <p className={label}>Your six dimensions</p>
-          <TransformationVisual
-            dimensions={PILLARS.map((p) => ({
-              key: p.key as string,
-              label: p.label as string,
-              score: typeof scores[p.key] === "number" ? scores[p.key] : 0,
-              state: states[p.key] ?? "",
-            }))}
-            priorities={priorities.map((p) => ({ dimension: p.key, why: p.why }))}
-            previous={previousScores}
-          />
-        </div>
+        {!hasMap && (
+          <p className="text-sm text-midnight/80 mb-10 leading-relaxed">
+            Your written map hasn&apos;t been created yet. You can generate it from Home.
+          </p>
+        )}
 
-        <div className="space-y-5 mb-6">
-          <p className={label}>Your six pillars, in detail</p>
-          {PILLARS.map((p) => (
-            <div key={p.key} className="flex items-center justify-between py-3 border-b border-champagne/60">
-              <div>
-                <p className="text-midnight font-medium">{p.label}</p>
-                <p className="text-sm text-mineral-deep">{states[p.key] ?? ""}</p>
-              </div>
-              <span className="text-sm text-mineral-deep tabular-nums">{scores[p.key] ?? "-"}</span>
-            </div>
-          ))}
-        </div>
       </div>
     </main>
   );

@@ -93,10 +93,10 @@ export default async function BecomingPage() {
 
   return (
     <main className="mx-auto max-w-[640px] px-5 pb-16 pt-10 text-midnight">
-      <h1 className="font-display text-3xl text-midnight sm:text-4xl">Becoming</h1>
+      <h1 className="font-display text-3xl text-midnight sm:text-4xl">Transformation Log</h1>
       <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
       <p className="mt-5 leading-relaxed text-midnight/85">
-        Your record of change: what you have done, what has shifted since you started, and what you chose to keep.
+        A running record of your change: what you have done, what has shifted since you started, and what you chose to keep.
       </p>
 
       <section className="mt-10" aria-labelledby="notice-h">
