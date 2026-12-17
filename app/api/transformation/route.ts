@@ -7,7 +7,7 @@ import { PILLARS } from "@/lib/thrivar/model";
 // The AI may PROPOSE a focus from her map. She edits it and decides. Nothing is saved until she saves.
 // Server-side only: OPENROUTER_API_KEY never reaches the browser.
 
-const MODEL = "openai/gpt-4o-mini";
+import { MODEL, BANNED, SPECIFIC } from "@/lib/thrivar/voice";
 const KEYS: string[] = PILLARS.map((p) => p.key as string);
 const COLS = "id, dimension, from_state, to_state, why, commitment, status, created_at, completed_at";
 
@@ -144,21 +144,23 @@ export async function POST(request: Request) {
 
     const system =
       "You help one person choose a single thing to change, inside THRIVAR, a personal transformation app. " +
-      "You only PROPOSE. She edits and decides, so write it as a draft in her own voice, in the first person. " +
-      "Use only what is given. Never invent facts about her life. Never diagnose, never use clinical language. " +
-      "Never describe who she is (no 'I am a ... person'). Describe a pattern she is in right now and a direction she is moving toward. " +
+      "You only PROPOSE. The person edits and decides, so write it as a draft in their own voice, in the first person. " +
+      "Use only what is given. Never invent facts about their life. Never diagnose, never use clinical language. " +
+      "Never describe who the person is (no 'I am a ... person'). Describe a pattern the person is in right now and a direction the person is moving toward. " +
       "Rules:\n" +
       "- 'from': the present pattern, in everyday words, under 150 characters, starting with 'I'.\n" +
-      "- 'to': the direction she wants instead, realistic for about 90 days, under 150 characters, starting with 'I'.\n" +
-      "- 'why': one sentence on why this one matters, grounded in her map.\n" +
-      "- 'commitment': one small thing she can do herself this week (10 to 30 minutes). Never 'talk to someone' or 'seek therapy'.\n" +
-      "- Pick the single dimension where attention would help most.\n" +
+      "- 'to': the direction the person wants instead, realistic for about 90 days, under 150 characters, starting with 'I'.\n" +
+      "- 'why': one sentence on why this one matters, grounded in their map.\n" +
+      "- 'commitment': one small thing the person can do themselves this week (10 to 30 minutes). Never 'talk to someone' or 'seek therapy'.\n" +
+      "- Pick the single dimension where attention would help most. Prefer the change that stretches them: the one that tests a belief or closes a gap between what they say they want and what they do, not the most comfortable one.\n" +
+      "- " + SPECIFIC + "\n" +
+      "- " + BANNED + "\n" +
       "Respond with ONLY valid JSON: " +
-      '{"dimension": one of identity|belonging|purpose|capacity|direction|agency, "from": string, "to": string, "why": string, "commitment": string}';
+      '{"dimension": one of identity|perspective|belonging|purpose|capacity|agency, "from": string, "to": string, "why": string, "commitment": string}';
 
     const user_ =
-      `Her Transformation Map:\n` +
-      `Where she is: ${str(map.whereYouAre)}\n` +
+      `Their Transformation Map:\n` +
+      `Where the person is: ${str(map.whereYouAre)}\n` +
       `Primary strain: ${str(map.primaryStrain)}\n` +
       `Strongest foundation: ${str(map.strongestFoundation)}\n` +
       `Where attention may help:\n${priorities.join("\n")}\n` +

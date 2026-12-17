@@ -9,6 +9,7 @@ import { PILLARS, computeProfile } from "@/lib/thrivar/model";
 interface QuestionRef {
   pillarKey: string;
   pillarLabel: string;
+  pillarQuestion: string;
   qIndex: number;
   text: string;
 }
@@ -26,7 +27,7 @@ export default function AssessmentPage() {
     const out: QuestionRef[] = [];
     PILLARS.forEach((p) => {
       p.q.forEach((text, i) => {
-        out.push({ pillarKey: p.key, pillarLabel: p.label, qIndex: i, text });
+        out.push({ pillarKey: p.key, pillarLabel: p.label, pillarQuestion: p.question, qIndex: i, text });
       });
     });
     return out;
@@ -131,15 +132,16 @@ export default function AssessmentPage() {
       <div className="flex-1 flex flex-col items-center justify-center px-7">
         <div className="max-w-lg w-full">
           <p className="text-sm mb-1 text-cobalt">{current.pillarLabel}</p>
-          <p className="text-sm mb-9 text-mineral-deep">
+          <p className="text-sm mb-2 text-mineral-deep">
             Question {qIndex + 1} of {allQuestions.length}
           </p>
+          <p className="text-sm mb-9 italic text-mineral-deep">{current.pillarQuestion}</p>
 
           <h2 className="font-display text-3xl mb-12 leading-snug text-ink">{current.text}</h2>
 
           <div className="mb-3 flex justify-between text-sm text-mineral-deep">
-            <span>Not true</span>
-            <span>Very true</span>
+            <span>Not true of me</span>
+            <span>Very true of me</span>
           </div>
           <input
             type="range"

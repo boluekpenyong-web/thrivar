@@ -3,7 +3,7 @@ import { STAGES } from "@/lib/thrivar/stages";
 // Where she is in the model, from what she has actually done. Not a score.
 export default function StageTracker({ done, current }: { done: boolean[]; current: number }) {
   return (
-    <ol className="grid grid-cols-4 gap-2" aria-label="Your transformation, stage by stage">
+    <ol className="grid grid-cols-5 gap-2" aria-label="Your transformation, stage by stage">
       {STAGES.map((s, i) => {
         const isDone = done[i];
         const isCurrent = i === current;

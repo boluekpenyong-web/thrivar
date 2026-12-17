@@ -17,6 +17,12 @@ const sections: LegalSection[] = [
     ],
   },
   {
+    heading: "How THRIVAR coaches you",
+    body: [
+      "THRIVAR is built to stretch you, not only to comfort you. The coach and the briefs may question your assumptions, point out gaps between what you say and what you do, and ask hard questions. You can choose how hard the coach pushes, and you can stop at any time. It is meant to challenge your thinking, never your worth.",
+    ],
+  },
+  {
     heading: "Your account",
     body: [
       "You must be 18 or older. Keep your password private, and give accurate information. You are responsible for what happens under your account.",

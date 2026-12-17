@@ -7,8 +7,8 @@ import { PILLARS } from "@/lib/thrivar/model";
 // Builds a small set of weekly assignments from the person's Transformation Map.
 // For later weeks it also uses how the last week went and her reflection.
 
-// Change this string to use a different model.
-const MODEL = "openai/gpt-4o-mini";
+// The model is set by OPENROUTER_MODEL in Vercel (default gpt-4o-mini).
+import { MODEL, BANNED, SPECIFIC } from "@/lib/thrivar/voice";
 
 const PILLAR_KEYS: string[] = PILLARS.map((p) => p.key);
 
@@ -85,7 +85,7 @@ export async function POST(request: Request) {
     .filter(Boolean);
 
   // How the last week went, if there was one
-  let lastWeekText = "This is her first week.";
+  let lastWeekText = "This is their first week.";
   let unfinished = 0;
   if (latestWeek >= 1) {
     unfinished = currentRows.filter((r) => r.status !== "completed").length;
@@ -101,9 +101,9 @@ export async function POST(request: Request) {
     const a = (rev?.answers ?? {}) as Record<string, unknown>;
     lastWeekText =
       `Last week's assignments:\n${lines}\n` +
-      `What she said was difficult: ${str(a.struggled) || str(a.difficult) || "not shared"}\n` +
-      `What remains unresolved or she avoided: ${str(a.unresolved) || str(a.avoided) || "not shared"}\n` +
-      `What she chose to focus on and commit to next: ${
+      `What the person said was difficult: ${str(a.struggled) || str(a.difficult) || "not shared"}\n` +
+      `What remains unresolved or the person avoided: ${str(a.unresolved) || str(a.avoided) || "not shared"}\n` +
+      `What the person chose to focus on and commit to next: ${
         [str(a.action), str(a.commitment)].filter(Boolean).join(" / ") || str(a.carryForward) || "not shared"
       }`;
   }
@@ -117,11 +117,11 @@ export async function POST(request: Request) {
     .limit(1);
   const chosen = focusRows?.[0] ?? null;
   const chosenText = chosen
-    ? `The focus she CHOSE to work on (in her words):\n` +
-      `Where she is with it now: ${str(chosen.from_state)}\n` +
-      `What she wants to move toward: ${str(chosen.to_state)}\n` +
-      `Why it matters to her: ${str(chosen.why) || "not shared"}\n` +
-      `Her first commitment: ${str(chosen.commitment) || "not shared"}\n` +
+    ? `The focus the person CHOSE to work on (in their words):\n` +
+      `Where the person is with it now: ${str(chosen.from_state)}\n` +
+      `What the person wants to move toward: ${str(chosen.to_state)}\n` +
+      `Why it matters to them: ${str(chosen.why) || "not shared"}\n` +
+      `Their first commitment: ${str(chosen.commitment) || "not shared"}\n` +
       `Dimension: ${str(chosen.dimension) || "not specified"}\n\n`
     : "";
 
@@ -129,25 +129,28 @@ export async function POST(request: Request) {
 
   const systemPrompt =
     "You are creating this week's assignments for one person inside THRIVAR, a personal transformation app. " +
-    "Use only what is given. Never invent facts about her life. Never diagnose or use clinical language. " +
+    "Use only what is given. Never invent facts about their life. Never diagnose or use clinical language. " +
     `Create exactly ${count} assignments. Rules:\n` +
     "- Each one is small and achievable this week, about 10 to 30 minutes: a short piece of writing, a small experiment, " +
     "one decision, or one clear action. Quality over quantity.\n" +
-    "- Ground each in her Transformation Map priorities and next steps, so it could not apply to just anyone.\n" +
-    "- If she has chosen a focus, every assignment must move her toward it, and most should be in its dimension. Use her own words from it.\n" +
-    "- Things she can do herself. Do not hand the work to someone else, and never suggest therapy or 'talk to someone you trust' as an assignment.\n" +
+    "- Ground each in their Transformation Map priorities and next steps, so it could not apply to just anyone.\n" +
+    "- If the person has chosen a focus, every assignment must move them toward it, and most should be in its dimension. Use their own words from it.\n" +
+    "- Things the person can do themselves. Do not hand the work to someone else, and never suggest therapy or 'talk to someone you trust' as an assignment.\n" +
     "- Spread them across no more than two dimensions.\n" +
-    "- If she left things unfinished last week, never shame her. Make one assignment a smaller version of what was hard, and use her own words about what was difficult.\n" +
+    "- If the person left things unfinished last week, never shame them. Make one assignment a smaller version of what was hard, and use their own words about what was difficult.\n" +
     "- Plain, warm language. No jargon, no motivational slogans.\n" +
+    "- At least one assignment must TEST A BELIEF instead of only doing a task: for example, do the thing they say they are not ready for, in its smallest form, and write what actually happened versus what they expected. Stretch them a little; do not only soothe them.\n" +
+    "- " + SPECIFIC + "\n" +
+    "- " + BANNED + "\n" +
     "Respond with ONLY valid JSON, no markdown, in exactly this shape: " +
-    '{"assignments": [{"title": string (max 8 words), "why": string (one sentence on why it matters for her), ' +
+    '{"assignments": [{"title": string (max 8 words), "why": string (one sentence on why it matters for them), ' +
     '"instructions": string (2 to 4 plain sentences saying exactly what to do and about how long it takes), ' +
-    '"dimension": one of identity|belonging|purpose|capacity|direction|agency}]}';
+    '"dimension": one of identity|perspective|belonging|purpose|capacity|agency}]}';
 
   const userPrompt =
     chosenText +
-    `Her Transformation Map:\n` +
-    `Where she is: ${str(map.whereYouAre)}\n` +
+    `Their Transformation Map:\n` +
+    `Where the person is: ${str(map.whereYouAre)}\n` +
     `Primary strain: ${str(map.primaryStrain)}\n` +
     `Strongest foundation: ${str(map.strongestFoundation)}\n` +
     `Current focus: ${str(focus.stage)} (${str(focus.why)})\n` +

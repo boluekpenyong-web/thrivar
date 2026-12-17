@@ -7,7 +7,7 @@ const sections: LegalSection[] = [
   {
     heading: "Who we are",
     body: [
-      "THRIVAR is a personal transformation platform for women. In this policy, “we” means the company that operates THRIVAR, and “you” means the person using it.",
+      "THRIVAR is a personal transformation platform. In this policy, “we” means the company that operates THRIVAR, and “you” means the person using it.",
       LEGAL.contactEmail
         ? `You can reach us at ${LEGAL.contactEmail} about anything in this policy.`
         : "You can contact us through the details on our website about anything in this policy.",
@@ -55,7 +55,7 @@ const sections: LegalSection[] = [
   {
     heading: "Where it is stored and who can see it",
     body: [
-      "Your information is stored with our database and hosting providers. Each person can only read and change her own records. Our team does not read your journal or coach conversations in the ordinary course of running the product. We may access data only where needed to keep the service secure or where the law requires it.",
+      "Your information is stored with our database and hosting providers. Each person can only read and change their own records. Our team does not read your journal or coach conversations in the ordinary course of running the product. We may access data only where needed to keep the service secure or where the law requires it.",
     ],
   },
   {
@@ -80,7 +80,7 @@ const sections: LegalSection[] = [
   {
     heading: "Security",
     body: [
-      "We use sign-in protection, encrypted connections and access rules so each person can only see her own information. No system is perfectly secure. If a breach affects your data, we will tell you and the authorities as the law requires.",
+      "We use sign-in protection, encrypted connections and access rules so each person can only see their own information. No system is perfectly secure. If a breach affects your data, we will tell you and the authorities as the law requires.",
     ],
   },
   {

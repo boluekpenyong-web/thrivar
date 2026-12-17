@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PILLARS } from "@/lib/thrivar/model";
+import { PILLARS, labelFor, readTensions, isEarlierVersion } from "@/lib/thrivar/model";
 import { stageStatus, assessmentIsDone } from "@/lib/thrivar/stages";
 import GenerateMapButton from "@/components/GenerateMapButton";
 import SuggestedFocus from "@/components/SuggestedFocus";
@@ -37,7 +37,7 @@ export default async function HomePage() {
   const map = (profile.transformation_map ?? null) as Record<string, unknown> | null;
   const hasMap = str(map?.whereYouAre) !== "";
 
-  const labelOf = Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string]));
+  const labelOf: Record<string, string> = { ...Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string])), direction: labelFor("direction") };
 
   // What she is changing. If these tables are missing, Home still works.
   const { data: focusRows } = await supabase
@@ -72,8 +72,19 @@ export default async function HomePage() {
     assessmentDone = assessmentIsDone(rev?.answers);
   }
 
+  // Has she kept an insight? (Table may not exist yet; Home still works.)
+  let hasInsight = false;
+  {
+    const { count } = await supabase
+      .from("insights")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", user.id);
+    hasInsight = (count ?? 0) > 0;
+  }
+
   const { done, current } = stageStatus({
     hasMap,
+    hasInsight,
     hasFocus: !!focus,
     completedSteps: thisWeek.filter((r) => r.status === "completed").length,
     assessmentDone,
@@ -85,18 +96,25 @@ export default async function HomePage() {
     nextMove = { text: "Turn your assessment into a Transformation Map. It shows where you are right now.", map: true };
   } else if (current === 1) {
     nextMove = {
+      text: "Before you choose, test one belief against the evidence. Your coach will push on it with care.",
+      href: "/coach",
+      cta: "Challenge a belief",
+      second: { href: "/focus", cta: "Skip to choosing my focus" },
+    };
+  } else if (current === 2) {
+    nextMove = {
       text: "Choose the one thing to change. Your steps, assessments and coach will work from it.",
       href: "/focus",
       cta: "Choose your focus",
       second: { href: "/dashboard", cta: "Read my map first" },
     };
-  } else if (current === 2) {
+  } else if (current === 3) {
     nextMove = {
       text: thisWeek.length === 0 ? "Turn your focus into a few small steps for this week." : "Take this week’s steps, one at a time.",
       href: "/week",
       cta: thisWeek.length === 0 ? "Plan my week" : "Open this week’s steps",
     };
-  } else if (current === 3) {
+  } else if (current === 4) {
     nextMove = {
       text: "Look back on the week in your own words, and set the next one.",
       href: "/week",
@@ -113,7 +131,7 @@ export default async function HomePage() {
 
   const stepsDone = thisWeek.filter((r) => r.status === "completed").length;
 
-  const stageName = ["Understand", "Choose", "Act", "Integrate"][Math.min(current, 3)];
+  const stageName = ["Examine", "Challenge", "Choose", "Act", "Integrate"][Math.min(current, 4)];
 
   return (
     <main className="mx-auto max-w-[760px] px-5 pb-16 pt-10 text-midnight sm:pt-14">
@@ -162,7 +180,28 @@ export default async function HomePage() {
         )}
       </section>
 
-      {(focus || !hasMap) && (
+      {hasMap && !focus && (() => {
+        const scores = (profile.pillar_scores ?? {}) as Record<string, number>;
+        const earlierVersion = isEarlierVersion(scores);
+        const tension = earlierVersion ? null : readTensions(scores)[0];
+        const lowest = PILLARS.filter((p) => typeof scores[p.key] === "number").sort((a, b) => scores[a.key] - scores[b.key])[0];
+        const prompt = tension
+          ? { title: tension.title, body: tension.question }
+          : lowest
+            ? { title: `A belief worth testing in ${lowest.label}`, body: `“${lowest.belief}” Is it true, or only familiar?` }
+            : null;
+        return prompt ? (
+          <section className="mt-8 rounded-md border border-champagne p-6" aria-labelledby="challenge-h">
+            <h2 id="challenge-h" className={label}>
+              Worth challenging
+            </h2>
+            <p className="mt-3 font-display text-2xl leading-snug text-midnight">{prompt.title}</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-midnight/85">{prompt.body}</p>
+          </section>
+        ) : null;
+      })()}
+
+      {(focus || !hasMap || current === 1) && (
         <section className="mt-8" aria-labelledby="next-h">
           <h2 id="next-h" className={label}>
             Your next step

@@ -7,7 +7,7 @@ import { PILLARS } from "@/lib/thrivar/model";
 // and says what it notices, with the evidence, one adjustment and one question.
 // It never reads her journal text. It only counts journal entries. OPENROUTER_API_KEY stays on the server.
 
-const MODEL = "openai/gpt-4o-mini";
+import { MODEL, BANNED, SPECIFIC } from "@/lib/thrivar/voice";
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 const clip = (s: string, n: number) => (s.length > n ? s.slice(0, n) + "…" : s);
 const REVIEW_KEYS = ["progress", "did", "followedThrough", "struggled", "patterns", "unresolved", "taught", "adjust", "action", "commitment"];
@@ -25,7 +25,7 @@ export async function POST() {
   const gate = await useAllowance(supabase, user.id, "brief");
   if (!gate.ok) return NextResponse.json({ error: gate.message, limit: true }, { status: 402 });
 
-  const labelOf = Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string]));
+  const labelOf: Record<string, string> = { ...Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string])), direction: "Direction" };
 
   const { data: profs } = await supabase
     .from("profiles")
@@ -45,7 +45,7 @@ export async function POST() {
     );
     if (assessments.length > 1) {
       lines.push(
-        `She has taken the assessment ${assessments.length} times. First time: ` +
+        `The person has taken the assessment ${assessments.length} times. First time: ` +
           PILLARS.map((p) => `${p.label} ${Math.round(first[p.key] ?? 0)}`).join(", ")
       );
     }
@@ -65,7 +65,7 @@ export async function POST() {
     );
   }
   const finished = (focusRows ?? []).filter((f) => f.status === "completed").length;
-  if (finished > 0) lines.push(`Focuses she has completed before: ${finished}.`);
+  if (finished > 0) lines.push(`Focuses the person has completed before: ${finished}.`);
 
   const { data: steps } = await supabase
     .from("weekly_assignments")
@@ -105,7 +105,7 @@ export async function POST() {
   if (reviews && reviews.length > 0) {
     const a = (reviews[0].answers ?? {}) as Record<string, unknown>;
     const quoted = REVIEW_KEYS.map((k) => (str(a[k]) ? `${k}: "${clip(str(a[k]), 260)}"` : "")).filter(Boolean).slice(0, 5);
-    lines.push(`Weekly Assessments completed: ${reviews.length}+. Latest, in her own words: ${quoted.join(" | ") || "(little written)"}`);
+    lines.push(`Weekly Assessments completed: ${reviews.length}+. Latest, in their own words: ${quoted.join(" | ") || "(little written)"}`);
   }
 
   const { data: kept } = await supabase
@@ -114,7 +114,7 @@ export async function POST() {
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(3);
-  if (kept && kept.length > 0) lines.push("Things she chose to keep: " + kept.map((k) => `"${clip(str(k.body), 200)}"`).join(" | "));
+  if (kept && kept.length > 0) lines.push("Things the person chose to keep: " + kept.map((k) => `"${clip(str(k.body), 200)}"`).join(" | "));
 
   const since = new Date(Date.now() - 30 * 86400000).toISOString();
   const { count: journal30 } = await supabase
@@ -125,16 +125,19 @@ export async function POST() {
   lines.push(`Journal entries in the last 30 days: ${journal30 ?? 0} (content is private and not read).`);
 
   const system =
-    "You are the intelligence inside THRIVAR, a personal transformation system for women. " +
-    "Your job is to connect what she has discovered, guide what she changes, and build on how she grows. " +
-    "Read the facts you are given and write a short brief for her, in plain warm language, addressed as 'you'.\n" +
+    "You are the intelligence inside THRIVAR, a personal transformation system. You challenge growth: you notice the gap between what a person says and what they do, and you ask the question they are avoiding, with care. " +
+    "Your job is to connect what the person has discovered, guide what the person changes, and build on how the person grows. " +
+    "Read the facts you are given and write a short brief for them, in plain warm language, addressed as 'you'.\n" +
     "Rules:\n" +
     "- Use ONLY the facts given. Never invent events, feelings or history.\n" +
-    "- Never tell her who she is, never diagnose, never use clinical words. Describe patterns in what she DID or SAID, and where things are right now, with room to change.\n" +
-    "- Each 'noticed' item must have 'evidence': the specific fact it rests on (a number, a step, a phrase of hers).\n" +
-    "- 'adjustment': one concrete change to try this coming week that fits her focus. A small action she can do herself.\n" +
-    "- 'question': one honest reflective question tied to what she wrote or did.\n" +
-    "- Do not say 'reach out to someone you trust' or 'seek therapy' unless she describes real distress or danger.\n" +
+    "- Never tell them who the person is, never diagnose, never use clinical words. Describe patterns in what the person DID or SAID, and where things are right now, with room to change.\n" +
+    "- Each 'noticed' item must have 'evidence': the specific fact it rests on (a number, a step, a phrase of theirs).\n" +
+    "- 'adjustment': one concrete change to try this coming week that fits their focus. A small action the person can do themselves.\n" +
+    "- 'question': one honest, pointed question tied to what the person wrote or did. Prefer the question that tests a belief or names a gap between intention and action. Never a generic reflective question.\n" +
+    "- Challenge the thinking, never the person's worth. Never flatter. If there is a gap between their stated focus and what they actually did, name it plainly and kindly.\n" +
+    "- " + SPECIFIC + "\n" +
+    "- " + BANNED + "\n" +
+    "- Do not say 'reach out to someone you trust' or 'seek therapy' unless the person describes real distress or danger.\n" +
     "- If there is very little data, give 1 noticed item at most, say honestly that there is not enough yet, and make the adjustment about building the record (for example completing a step or a Weekly Assessment).\n" +
     "Respond with ONLY valid JSON: " +
     '{"noticed":[{"text":string,"evidence":string}],"adjustment":string,"question":string}';
@@ -148,7 +151,7 @@ export async function POST() {
         model: MODEL,
         messages: [
           { role: "system", content: system },
-          { role: "user", content: `Facts about her work in THRIVAR:\n${lines.join("\n")}\n\nWrite her brief.` },
+          { role: "user", content: `Facts about their work in THRIVAR:\n${lines.join("\n")}\n\nWrite their brief.` },
         ],
         max_tokens: 700,
         response_format: { type: "json_object" },

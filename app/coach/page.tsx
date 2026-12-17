@@ -26,7 +26,26 @@ export default function CoachPage() {
   const [error, setError] = useState("");
   const [showList, setShowList] = useState(false); // mobile only
   const [kept, setKept] = useState<Record<string, "saving" | "kept" | "failed">>({});
+  const [intensity, setIntensity] = useState<"gentle" | "direct" | "relentless">("direct");
   const endRef = useRef<HTMLDivElement>(null);
+
+  // How hard the coach pushes. Remembered on this device; the server only accepts the three values.
+  useEffect(() => {
+    try {
+      const v = window.localStorage.getItem("thrivar-intensity");
+      if (v === "gentle" || v === "direct" || v === "relentless") setIntensity(v);
+    } catch {
+      // ignore
+    }
+  }, []);
+  function chooseIntensity(v: "gentle" | "direct" | "relentless") {
+    setIntensity(v);
+    try {
+      window.localStorage.setItem("thrivar-intensity", v);
+    } catch {
+      // ignore
+    }
+  }
 
   async function keep(key: string, body: string) {
     if (kept[key] === "saving" || kept[key] === "kept") return;
@@ -110,7 +129,7 @@ export default function CoachPage() {
       const res = await fetch("/api/coach", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next, conversationId: activeId }),
+        body: JSON.stringify({ messages: next, conversationId: activeId, intensity }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -222,6 +241,39 @@ export default function CoachPage() {
         <section className="flex min-w-0 flex-1 flex-col">
           {showList && <div className="border-b border-midnight/15 py-5 lg:hidden">{list}</div>}
 
+          <div className="pt-5" role="group" aria-label="How hard your coach pushes">
+            <p className="text-xs uppercase tracking-[0.14em] text-mineral-deep">How hard should I push?</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  ["gentle", "Gentle"],
+                  ["direct", "Direct"],
+                  ["relentless", "Relentless"],
+                ] as const
+              ).map(([v, name]) => (
+                <button
+                  key={v}
+                  type="button"
+                  onClick={() => chooseIntensity(v)}
+                  aria-pressed={intensity === v}
+                  className={`rounded-md border px-3.5 py-1.5 text-sm transition-colors ${focusRing} ${
+                    intensity === v ? "border-midnight bg-midnight text-ivory" : "border-midnight/25 text-midnight hover:bg-tonal"
+                  }`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-mineral-deep">
+              {intensity === "gentle"
+                ? "Questions first, a light touch."
+                : intensity === "relentless"
+                  ? "Short, exact and persistent. It will not let a vague answer pass."
+                  : "Plain and honest, with care."}{" "}
+              Your coach challenges your thinking, never your worth.
+            </p>
+          </div>
+
           <div className="flex-1 py-6" role="log" aria-live="polite">
             {activeTitle && <p className="mb-4 text-xs uppercase tracking-[0.14em] text-mineral-deep">{activeTitle}</p>}
 
@@ -229,8 +281,8 @@ export default function CoachPage() {
 
             {!loadingThread && messages.length === 0 && (
               <p className="leading-relaxed text-midnight/80">
-                Ask about a pillar, a decision you are facing, or what to focus on this week. Each conversation is
-                saved on its own.
+                Bring a decision, a place you are stuck, or something you keep telling yourself. Your coach will ask the
+                questions that matter and test your thinking, with care. Each conversation is saved on its own.
               </p>
             )}
 

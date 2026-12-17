@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
 import { useAllowance } from "@/lib/thrivar/limits";
 import { createClient } from "@/lib/supabase/server";
-import { PILLARS, type PillarKey } from "@/lib/thrivar/model";
+import { PILLARS, type PillarKey, readTensions } from "@/lib/thrivar/model";
 import { CYCLE, type CycleKey } from "@/lib/thrivar/cycle";
 
 // Runs server-side only. OPENROUTER_API_KEY never reaches the browser.
 // Generates the Transformation Map from the person's own assessment data,
 // saves it onto the profile row, and keeps a snapshot for history.
 
-// Change this string to use a different model.
-const MODEL = "openai/gpt-4o-mini";
+// The model is set by OPENROUTER_MODEL in Vercel (default gpt-4o-mini).
+import { MODEL, BANNED, SPECIFIC } from "@/lib/thrivar/voice";
 
 const PILLAR_KEYS: string[] = PILLARS.map((p) => p.key);
 const CYCLE_KEYS: string[] = CYCLE.map((c) => c.key);
@@ -78,9 +78,15 @@ export async function POST(request: Request) {
   const scores = profile.pillar_scores as Record<PillarKey, number>;
   const states = profile.pillar_states as Record<PillarKey, string>;
 
-  const pillarSummary = PILLARS.map(
-    (p) => `${p.label} (${p.key}): score ${scores[p.key]}/100, current state "${states[p.key]}"`
-  ).join("\n");
+  const pillarSummary = PILLARS.filter((p) => typeof scores[p.key] === "number")
+    .map(
+      (p) =>
+        `${p.label} (${p.key}): score ${scores[p.key]}/100, current state "${states[p.key]}". ${p.definition} A belief often under a low score here: "${p.belief}"`
+    )
+    .join("\n");
+  const tensionSummary = readTensions(scores as unknown as Record<string, number>)
+    .map((t) => `- ${t.title} (${t.a} vs ${t.b}). ${t.question}`)
+    .join("\n");
 
   const cycleSummary = CYCLE.map((c) => `${c.key}: ${c.blurb}`).join("\n");
 
@@ -89,25 +95,28 @@ export async function POST(request: Request) {
     "self-assessment. Scores are the average of two statements they rated from 1 to 10, multiplied by 10. " +
     "Ground every sentence in the data given. Never write generic self-help copy that could apply to anyone. " +
     "Never diagnose, never use clinical language, and never present interpretation as certainty: use phrases like " +
-    "'it looks like' or 'this may mean'. Do not invent facts about their life. Be warm, plain and specific. " +
+    "'it looks like' or 'this may mean'. Do not invent facts about their life. Be warm, plain and specific, and willing to say " +
+    "the true thing: name the gap between two dimensions when the data shows one, and name a belief worth testing instead of only comforting. " +
+    "Challenge the thinking, never the person's worth, and never say who they are, only where they are right now. " + SPECIFIC + " " + BANNED + " " +
     "The Transformation Cycle has these stages:\n" + cycleSummary + "\n" +
     "Choose the single cycle stage that best fits where they are now (people mostly Stuck or Disconnected often " +
     "need to recognize or understand; Reorienting fits reorient; Rebuilding fits plan; Integrating or Expanding fit " +
     "practise or review). " +
     "Only include a secondary tension if the pattern of scores genuinely supports it; otherwise use null. " +
-    "Next steps must be things she can do herself this week, such as a short piece of writing, a small experiment, " +
-    "or one decision, tied to her priorities. Never make a next step 'talk to someone you trust', 'reach out to a friend', " +
+    "Next steps must be things the person can do themselves this week, such as a short piece of writing, a small experiment, " +
+    "or one decision, tied to their priorities. Never make a next step 'talk to someone you trust', 'reach out to a friend', " +
     "or 'see a therapist'. Do not hand the work to someone else. " +
     "Respond with ONLY valid JSON, no markdown and no commentary, in exactly this shape: " +
     '{"whereYouAre": string (2-3 sentences), "strongestFoundation": string (1-2 sentences), ' +
     '"primaryStrain": string (1-2 sentences), "secondaryTension": string or null, ' +
     '"cycleFocus": {"stage": one of recognize|understand|reorient|plan|practise|review, "why": string (1-2 sentences)}, ' +
     '"strengths": [2 to 3 short strings], ' +
-    '"priorities": [{"dimension": one of identity|belonging|purpose|capacity|direction|agency, "why": string}] (2 to 3 items), ' +
-    '"nextSteps": [2 to 3 short, concrete, achievable actions for the next 7 days that she can do herself]}';
+    '"priorities": [{"dimension": one of identity|perspective|belonging|purpose|capacity|agency, "why": string}] (2 to 3 items), ' +
+    '"nextSteps": [2 to 3 short, concrete, achievable actions for the next 7 days that the person can do themselves]}';
 
   const userPrompt =
     `Six dimension data:\n${pillarSummary}\n\n` +
+    (tensionSummary ? `Gaps between dimensions in their answers (patterns to name and test, not verdicts):\n${tensionSummary}\n\n` : "") +
     `Primary edge identified: ${profile.primary_edge ?? "not enough evidence yet"}\n` +
     `Secondary strain noted: ${profile.secondary_tension ?? "none"}\n\n` +
     "Generate the Transformation Map JSON now, grounded specifically in this data.";

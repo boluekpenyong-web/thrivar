@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PILLARS, type PillarKey } from "@/lib/thrivar/model";
+import { PILLARS, type PillarKey, readTensions, isEarlierVersion, labelFor } from "@/lib/thrivar/model";
+import Link from "next/link";
 import TransformationVisual from "@/components/TransformationVisual";
 
 const label = "text-xs uppercase tracking-[0.14em] text-mineral-deep mb-2";
@@ -60,11 +61,14 @@ export default async function DashboardPage() {
       const key = str(o.dimension);
       return {
         key,
-        name: PILLARS.find((x) => x.key === key)?.label ?? capitalise(key),
+        name: labelFor(key),
         why: str(o.why),
       };
     })
     .filter((p) => p.key && p.why);
+
+  const earlier = isEarlierVersion(profile.pillar_scores as Record<string, unknown> | null);
+  const tensions = earlier ? [] : readTensions(scores as unknown as Record<string, number>);
 
   const visual = (
     <TransformationVisual
@@ -72,7 +76,11 @@ export default async function DashboardPage() {
         key: p.key as string,
         label: p.label as string,
         score: typeof scores[p.key] === "number" ? scores[p.key] : 0,
+        measured: typeof scores[p.key] === "number",
         state: states[p.key] ?? "",
+        definition: p.definition,
+        question: p.question,
+        belief: p.belief,
       }))}
       priorities={priorities.map((p) => ({ dimension: p.key, why: p.why }))}
       previous={previousScores}
@@ -85,10 +93,52 @@ export default async function DashboardPage() {
         <h1 className="font-display text-4xl text-midnight">Your Transformation Map</h1>
         <span className="mt-4 block h-px w-10 bg-champagne" aria-hidden="true" />
         <p className="mt-5 text-[15px] leading-relaxed text-midnight/80">
-          Where you are right now, across six dimensions. Tap one to read about it.
+          Where you are right now, across six dimensions. Tap one to read about it, and the question it asks of you.
         </p>
 
+        {earlier && (
+          <div className="mt-6 rounded-md border border-champagne p-5">
+            <p className="text-sm leading-relaxed text-midnight/85">
+              THRIVAR now reads a sixth dimension, <span className="font-medium">Perspective</span>: how you interpret
+              what happens, and how openly you test those interpretations. Your last assessment came before it, so it
+              shows five dimensions. Retake the assessment to see all six.
+            </p>
+            <Link
+              href="/assessment"
+              className="mt-3 inline-block rounded-md bg-midnight px-5 py-2.5 text-sm text-ivory transition-colors hover:bg-plum focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight"
+            >
+              Retake the assessment
+            </Link>
+          </div>
+        )}
+
         <div className="mt-8 mb-12">{visual}</div>
+
+        {tensions.length > 0 && (
+          <section className="mb-12" aria-labelledby="tensions-h">
+            <h2 id="tensions-h" className={label}>
+              Tensions worth examining
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-midnight/80">
+              A score is easy to argue with. A gap between two of them is harder to ignore. These are patterns in your
+              answers right now, to check against your own life, not conclusions about you.
+            </p>
+            <ul className="mt-4 space-y-4">
+              {tensions.map((t) => (
+                <li key={t.a + t.b} className="rounded-md border border-champagne p-5">
+                  <p className="font-display text-xl leading-snug text-midnight">{t.title}</p>
+                  <p className="mt-2 text-[15px] leading-relaxed text-midnight/85">{t.question}</p>
+                  <Link
+                    href="/coach"
+                    className="mt-3 inline-block text-sm text-midnight underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-midnight"
+                  >
+                    Work on this with your coach
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         {hasMap && !flat && (
           <>

@@ -8,6 +8,10 @@ export type MapDimension = {
   label: string;
   score: number; // 0-100
   state: string;
+  measured?: boolean; // false when this dimension was not part of the assessment taken
+  definition?: string;
+  question?: string;
+  belief?: string;
 };
 
 type Priority = { dimension: string; why: string };
@@ -199,12 +203,25 @@ export default function TransformationVisual({ dimensions, priorities = [], prev
       <div className="mt-5 rounded-md bg-tonal p-5" aria-live="polite">
         <h3 className="font-display text-xl text-midnight">{selected.label}</h3>
         <p className="mt-1 text-sm text-mineral-deep">
-          {selected.state ? `${selected.state} · ` : ""}
-          {selected.score} out of 100
+          {selected.measured === false ? "Not measured yet" : `${selected.state ? `${selected.state} · ` : ""}${selected.score} out of 100`}
         </p>
-        <p className="mt-3 text-sm leading-relaxed text-midnight/80">
-          This reflects how true the statements about {selected.label.toLowerCase()} felt to you when you answered.
-        </p>
+        {selected.question && <p className="mt-3 font-display text-lg italic leading-snug text-midnight">{selected.question}</p>}
+        {selected.definition && <p className="mt-2 text-sm leading-relaxed text-midnight/80">{selected.definition}</p>}
+        {selected.measured === false ? (
+          <p className="mt-3 text-sm leading-relaxed text-midnight/80">
+            This dimension was not part of the assessment you took. Retake it to see where you are here.
+          </p>
+        ) : (
+          <p className="mt-3 text-sm leading-relaxed text-midnight/80">
+            This reflects how true the statements about {selected.label.toLowerCase()} felt to you when you answered.
+          </p>
+        )}
+        {selected.belief && selected.measured !== false && (
+          <p className="mt-3 text-sm leading-relaxed text-midnight/80">
+            <span className="font-medium text-midnight">A belief worth testing here:</span> &ldquo;{selected.belief}&rdquo; Is it
+            true, or is it only familiar?
+          </p>
+        )}
         {selectedPriority && (
           <p className="mt-3 text-sm leading-relaxed text-ink">
             <span className="font-medium">Why it may deserve attention:</span> {selectedPriority.why}

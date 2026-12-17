@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { PILLARS } from "@/lib/thrivar/model";
+import { PILLARS, isEarlierVersion } from "@/lib/thrivar/model";
 import { assessmentIsDone } from "@/lib/thrivar/stages";
 import { buildNotices } from "@/lib/thrivar/becoming";
 import InsightsClient, { type Insight } from "@/components/InsightsClient";
@@ -22,7 +22,7 @@ export default async function BecomingPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/");
 
-  const labelOf = Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string]));
+  const labelOf: Record<string, string> = { ...Object.fromEntries(PILLARS.map((p) => [p.key as string, p.label as string])), direction: "Direction" };
 
   const { data: profileRows } = await supabase
     .from("profiles")
@@ -171,6 +171,9 @@ export default async function BecomingPage() {
             </table>
             <p className="mt-3 text-xs leading-relaxed text-mineral-deep">
               These come from how you answered on each day. They show where you were then and now, not who you are.
+              {isEarlierVersion(first.scores)
+                ? " Your first assessment used the earlier questions, which were sharpened in December 2026 and added Perspective, so compare the older numbers loosely."
+                : ""}
             </p>
           </div>
         )}
