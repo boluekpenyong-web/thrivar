@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Top of the page: only the wordmark and Log out.
+// Top of the page: the wordmark, Account and Log out.
 // Bottom of the page: the ways to work (plus Home), on every page, including Home.
 const links = [
   { href: "/home", label: "Home", short: "Home" },
@@ -28,6 +28,10 @@ export default function Nav() {
         <Link href="/" className={`font-display text-xl tracking-[0.18em] text-midnight ${focusRing}`}>
           THRIVAR
         </Link>
+        <div className="flex items-center gap-5">
+        <Link href="/account" className={`text-sm text-mineral-deep transition-colors hover:text-midnight ${focusRing}`}>
+          Account
+        </Link>
         <form action="/api/logout" method="post">
           <button
             type="submit"
@@ -36,6 +40,7 @@ export default function Nav() {
             Log out
           </button>
         </form>
+        </div>
       </header>
 
       <nav

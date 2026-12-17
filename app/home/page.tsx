@@ -5,6 +5,7 @@ import { PILLARS } from "@/lib/thrivar/model";
 import { stageStatus, assessmentIsDone } from "@/lib/thrivar/stages";
 import GenerateMapButton from "@/components/GenerateMapButton";
 import SuggestedFocus from "@/components/SuggestedFocus";
+import IntelligenceBrief from "@/components/IntelligenceBrief";
 import IntelligenceCard from "@/components/IntelligenceCard";
 import StageTracker from "@/components/StageTracker";
 
@@ -183,6 +184,8 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {focus && <IntelligenceBrief />}
 
       <div className="mt-12 [&_section]:p-6 sm:[&_section]:p-7">
         <IntelligenceCard />

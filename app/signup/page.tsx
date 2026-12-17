@@ -12,6 +12,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [checkEmail, setCheckEmail] = useState(false);
 
   async function handleSignup(e: React.FormEvent) {
@@ -23,7 +24,10 @@ export default function SignupPage() {
     const { error } = await supabase.auth.signUp({
       email,
       password,
-      options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
+      options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
+        data: { consent_at: new Date().toISOString(), consent_version: "2026-12-17" },
+      },
     });
 
     setLoading(false);
@@ -95,6 +99,27 @@ export default function SignupPage() {
           />
           <p className="text-xs text-ink/60 mb-6">At least 8 characters.</p>
 
+          <label className="flex items-start gap-3 mb-6 text-sm text-ink/80 leading-relaxed">
+            <input
+              type="checkbox"
+              required
+              checked={agreed}
+              onChange={(e) => setAgreed(e.target.checked)}
+              className="mt-1 h-4 w-4 shrink-0 accent-midnight"
+            />
+            <span>
+              I am 18 or over, and I agree to the{" "}
+              <Link href="/terms" target="_blank" className="underline underline-offset-4 text-aubergine">
+                Terms of Use
+              </Link>{" "}
+              and the{" "}
+              <Link href="/privacy" target="_blank" className="underline underline-offset-4 text-aubergine">
+                Privacy Policy
+              </Link>
+              , including that my words are processed by an AI service to power the coach and my map.
+            </span>
+          </label>
+
           {error && (
             <p role="alert" className="text-sm text-red-700 mb-4">
               {error}
@@ -103,7 +128,7 @@ export default function SignupPage() {
 
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || !agreed}
             className="w-full py-3.5 rounded-lg bg-aubergine text-cream text-sm hover:bg-plum transition-colors disabled:opacity-60"
           >
             {loading ? "Creating account..." : "Create account"}

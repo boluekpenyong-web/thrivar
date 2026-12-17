@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { useAllowance } from "@/lib/thrivar/limits";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS } from "@/lib/thrivar/model";
 
@@ -159,6 +160,9 @@ export async function POST(request: Request) {
   if (!openRouterKey) {
     return NextResponse.json({ error: "AI is not configured yet on this deployment." }, { status: 500 });
   }
+
+  const gate = await useAllowance(supabase, user.id, "week_plan");
+  if (!gate.ok) return NextResponse.json({ error: gate.message, limit: true }, { status: 402 });
 
   let aiResponse: Response;
   try {

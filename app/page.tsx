@@ -72,6 +72,17 @@ export default async function Landing() {
           <IntelligenceCard />
         </div>
       </section>
+
+      <footer className="bg-midnight px-6 pb-10 text-xs text-ivory/60 sm:px-10">
+        <div className="mx-auto flex max-w-[1040px] flex-wrap gap-x-5 gap-y-2 border-t border-champagne/30 pt-6">
+          <a href="/privacy" className="underline underline-offset-4 hover:text-ivory">
+            Privacy Policy
+          </a>
+          <a href="/terms" className="underline underline-offset-4 hover:text-ivory">
+            Terms of Use
+          </a>
+        </div>
+      </footer>
     </main>
   );
 }

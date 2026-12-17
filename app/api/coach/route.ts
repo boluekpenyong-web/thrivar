@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { useAllowance } from "@/lib/thrivar/limits";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS, type PillarKey } from "@/lib/thrivar/model";
 
@@ -76,6 +77,9 @@ export async function POST(request: Request) {
   if (!Array.isArray(messages) || messages.length === 0) {
     return NextResponse.json({ error: "No message provided" }, { status: 400 });
   }
+
+  const gate = await useAllowance(supabase, user.id, "coach");
+  if (!gate.ok) return NextResponse.json({ error: gate.message, limit: true }, { status: 402 });
 
   const askedAt = new Date().toISOString();
 

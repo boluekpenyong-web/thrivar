@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { useAllowance } from "@/lib/thrivar/limits";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS } from "@/lib/thrivar/model";
 
@@ -137,6 +138,9 @@ export async function POST(request: Request) {
     if (!key) {
       return NextResponse.json({ error: "AI is not configured yet on this deployment." }, { status: 500 });
     }
+
+    const gate = await useAllowance(supabase, user.id, "draft");
+    if (!gate.ok) return NextResponse.json({ error: gate.message, limit: true }, { status: 402 });
 
     const system =
       "You help one person choose a single thing to change, inside THRIVAR, a personal transformation app. " +
