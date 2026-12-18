@@ -10,6 +10,7 @@ export type MapDimension = {
   state: string;
   measured?: boolean; // false when this dimension was not part of the assessment taken
   definition?: string;
+  reading?: string; // what the Map says to the person about this dimension, in "you"
   question?: string;
   belief?: string;
 };
@@ -205,17 +206,15 @@ export default function TransformationVisual({ dimensions, priorities = [], prev
         <p className="mt-1 text-sm text-mineral-deep">
           {selected.measured === false ? "Not measured yet" : `${selected.state ? `${selected.state} · ` : ""}${selected.score} out of 100`}
         </p>
-        {selected.question && <p className="mt-3 font-display text-lg italic leading-snug text-midnight">{selected.question}</p>}
-        {selected.definition && <p className="mt-2 text-sm leading-relaxed text-midnight/80">{selected.definition}</p>}
+        {selected.question && <p className="mt-3 font-display text-xl italic leading-snug text-midnight">{selected.question}</p>}
         {selected.measured === false ? (
-          <p className="mt-3 text-sm leading-relaxed text-midnight/80">
+          <p className="mt-3 text-[15px] leading-relaxed text-midnight/85">
             This dimension was not part of the assessment you took. Retake it to see where you are here.
           </p>
         ) : (
-          <p className="mt-3 text-sm leading-relaxed text-midnight/80">
-            This reflects how true the statements about {selected.label.toLowerCase()} felt to you when you answered.
-          </p>
+          selected.reading && <p className="mt-3 text-[15px] leading-relaxed text-midnight/90">{selected.reading}</p>
         )}
+        {selected.definition && <p className="mt-3 text-sm leading-relaxed text-mineral-deep">{selected.definition}</p>}
         {selected.belief && selected.measured !== false && (
           <p className="mt-3 text-sm leading-relaxed text-midnight/80">
             <span className="font-medium text-midnight">A belief worth testing here:</span> &ldquo;{selected.belief}&rdquo; Is it
@@ -245,7 +244,7 @@ export default function TransformationVisual({ dimensions, priorities = [], prev
       </div>
 
       <p className="mt-4 text-xs leading-relaxed text-mineral-deep">
-        Each score comes from two statements you rated, scaled to 100. This picture is a mirror for reflection, not a
+        Each score comes from the statements you rated, scaled to 100. This picture is a mirror for reflection, not a
         measurement of who you are, and it can change as you do.
       </p>
         </>

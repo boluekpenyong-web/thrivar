@@ -16,7 +16,7 @@ export interface Pillar {
   key: PillarKey;
   label: string;
   question: string;
-  // What this dimension reads, in one plain line.
+  // What this dimension reads, in one plain line, spoken to the person ("you").
   definition: string;
   // The belief most often sitting under a low score here. The coach tests it; it never assigns it.
   belief: string;
@@ -30,20 +30,22 @@ export const PILLARS: Pillar[] = [
   {
     key: "identity",
     label: "Identity",
-    question: "Who do I act like I am, when nobody is watching?",
-    definition: "The story a person holds about who they are, and whether their choices match it.",
+    question: "Do you know who you are?",
+    definition:
+      "Knowing who you are has three layers. Awareness: you are coming to know yourself. Discovery: you know your strengths, your weaknesses and what triggers you, and you use that as leverage. Execution: you practise who you are, because identity is a muscle.",
     belief: "This is just who I am.",
     q: [
       "Without my roles and achievements, I could still say clearly who I am.",
-      "In the past month, my actual choices matched the values I say I hold.",
+      "I know my strengths, my weaknesses and what triggers me, and I use that deliberately.",
+      "In the past month, I regularly acted in ways that prove who I say I am, not just believe it.",
     ],
-    reverse: [false, false],
+    reverse: [false, false, false],
   },
   {
     key: "perspective",
     label: "Perspective",
-    question: "How do I interpret what happens to me, and can I be wrong?",
-    definition: "How a person explains their life to themselves, and how openly they test those explanations.",
+    question: "Do you challenge what you believe?",
+    definition: "How you explain your life to yourself, and how openly you test those explanations.",
     belief: "That's just how things are.",
     q: [
       "When something goes wrong, I can name the story I am telling myself about it and question whether it is true.",
@@ -54,8 +56,8 @@ export const PILLARS: Pillar[] = [
   {
     key: "belonging",
     label: "Belonging",
-    question: "Who knows the real me, and who do I perform for?",
-    definition: "Where a person is known, held and honest, versus where they perform.",
+    question: "Who really knows you, and who do you perform for?",
+    definition: "Where you are known and honest, and where you perform.",
     belief: "I have to earn my place.",
     q: [
       "There is at least one person who knows the real me, including the parts I am not proud of.",
@@ -66,8 +68,8 @@ export const PILLARS: Pillar[] = [
   {
     key: "purpose",
     label: "Purpose",
-    question: "What is my life for right now, and what am I steering toward?",
-    definition: "The reason and the road: what matters most, and where they are deliberately heading.",
+    question: "Do you know what you are called to do?",
+    definition: "What matters most to you, and where you are deliberately heading.",
     belief: "My purpose is something I find, not something I choose.",
     q: [
       "I can say in a sentence what my life is for right now and what I am steering toward.",
@@ -78,8 +80,8 @@ export const PILLARS: Pillar[] = [
   {
     key: "capacity",
     label: "Capacity",
-    question: "What can I actually carry right now, and what am I using as an excuse?",
-    definition: "The energy, support and resources a person has for this season, emotionally and practically.",
+    question: "What can you actually carry right now, and what are you using as an excuse?",
+    definition: "The energy, support and resources you have for this season, emotionally and practically.",
     belief: "I will start when I have more.",
     q: [
       "I have the energy, support and resources this season of life asks of me.",
@@ -90,8 +92,8 @@ export const PILLARS: Pillar[] = [
   {
     key: "agency",
     label: "Agency",
-    question: "What did I decide and do, without anyone asking me to?",
-    definition: "Whether a person moves their own life by their own decisions.",
+    question: "What have you decided, and what have you done about it?",
+    definition: "Whether you move your own life by your own decisions.",
     belief: "Things happen to me.",
     q: [
       "Last week I decided something important and acted on it without anyone asking me to.",

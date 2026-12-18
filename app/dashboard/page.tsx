@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { PILLARS, type PillarKey, readTensions, isEarlierVersion, labelFor } from "@/lib/thrivar/model";
 import Link from "next/link";
+import { readDimension } from "@/lib/thrivar/reading";
 import TransformationVisual from "@/components/TransformationVisual";
 
 const label = "text-xs uppercase tracking-[0.14em] text-mineral-deep mb-2";
@@ -79,6 +80,7 @@ export default async function DashboardPage() {
         measured: typeof scores[p.key] === "number",
         state: states[p.key] ?? "",
         definition: p.definition,
+        reading: typeof scores[p.key] === "number" ? readDimension(p.key, scores[p.key], (profile as { answers?: Record<string, number> | null }).answers) : "",
         question: p.question,
         belief: p.belief,
       }))}

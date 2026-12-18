@@ -61,17 +61,25 @@ export default function AssessmentPage() {
       return;
     }
 
-    const { data: inserted, error: insertError } = await supabase
+    const row = {
+      user_id: user.id,
+      pillar_scores: computed.pillarScores,
+      pillar_states: computed.pillarStates,
+      primary_edge: computed.primaryEdge,
+      secondary_tension: computed.secondaryTension,
+    };
+    // Save the individual answers too, so the Map can read each layer of Identity.
+    // If the `answers` column has not been added yet (supabase/answers.sql), save without it so nothing breaks.
+    let { data: inserted, error: insertError } = await supabase
       .from("profiles")
-      .insert({
-        user_id: user.id,
-        pillar_scores: computed.pillarScores,
-        pillar_states: computed.pillarStates,
-        primary_edge: computed.primaryEdge,
-        secondary_tension: computed.secondaryTension,
-      })
+      .insert({ ...row, answers: updated })
       .select("id")
       .single();
+    if (insertError) {
+      const retry = await supabase.from("profiles").insert(row).select("id").single();
+      inserted = retry.data;
+      insertError = retry.error;
+    }
 
     setSaving(false);
 

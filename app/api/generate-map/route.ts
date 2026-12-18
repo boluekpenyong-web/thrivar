@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
   const systemPrompt =
     "You are writing a personal Transformation Map for one person inside the Thrivar app, based only on their own " +
-    "self-assessment. Scores are the average of two statements they rated from 1 to 10, multiplied by 10. " +
+    "self-assessment. Scores are the average of the statements they rated from 1 to 10, multiplied by 10. " +
     "Ground every sentence in the data given. Never write generic self-help copy that could apply to anyone. " +
     "Never diagnose, never use clinical language, and never present interpretation as certainty: use phrases like " +
     "'it looks like' or 'this may mean'. Do not invent facts about their life. Be warm, plain and specific, and willing to say " +
